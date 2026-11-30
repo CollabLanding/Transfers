@@ -54,3 +54,21 @@ textarea { display: block; margin-top: .25rem; width: 100%; resize: vertical; }
   background: #20243a;
   border-inline-start: 4px solid #ab9be8;
 }
+
+#driverLogin {
+  max-width: 24rem;
+  margin-top: 1rem;
+}
+#driverLogin input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: .25rem;
+  padding: .5rem .7rem;
+  border: 1px solid #526576;
+  border-radius: .5rem;
+  background: #263543;
+  color: inherit;
+  font: inherit;
+}
+#driverLogin button { margin-top: 1rem; }

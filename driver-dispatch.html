@@ -3,22 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Today's Dispatches · Transfers</title>
-  <link rel="stylesheet" href="driver-dispatch.css?v=2">
+  <title>Driver Transfers</title>
+  <meta name="theme-color" content="#111820">
+  <meta name="apple-mobile-web-app-title" content="Driver Transfers">
+  <link rel="manifest" href="driver-transfers.webmanifest">
+  <link rel="apple-touch-icon" href="driver-transfers-192.png">
+  <link rel="stylesheet" href="driver-dispatch.css?v=3">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script defer src="driver-dispatch.js?v=3"></script>
+  <script defer src="driver-dispatch.js?v=4"></script>
 </head>
 <body>
   <main>
     <header>
       <div>
-        <h1>Today's Dispatches</h1>
+        <h1>Driver Transfers</h1>
         <p id="driverDate"></p>
       </div>
-      <button id="driverSignout" type="button">Sign out</button>
+      <button id="driverSignout" type="button" hidden>Sign out</button>
     </header>
     <p id="driverFeedback" role="status">Loading dispatches…</p>
+    <form id="driverLogin" hidden>
+      <label for="driverEmail">Email</label>
+      <input id="driverEmail" name="username" type="email" autocomplete="username" autocapitalize="none" required>
+      <label for="driverPassword">Password</label>
+      <input id="driverPassword" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit" class="primary">Sign in</button>
+    </form>
     <section id="driverJobs" aria-label="Today’s schedule"></section>
   </main>
   <dialog id="dispatchMessage">
