@@ -1869,17 +1869,3 @@ main.transfer-layout > .right-sidebar{top:0}
   line-height:0;
   vertical-align:super;
 }
-
-.card-maps-attribution {
-  display: block;
-  width: fit-content;
-  padding: 10px 10px 5px;
-  margin-bottom: 2px;
-  border-radius: 4px;
-  background: #1f1f1f;
-}
-.card-maps-attribution img {
-  display: block;
-  height: 16px;
-  width: auto;
-}
