@@ -49,3 +49,8 @@ dialog { width: min(28rem, calc(100% - 2rem)); }
 dialog::backdrop { background: #050b13aa; }
 label { display: block; margin-top: .6rem; }
 textarea { display: block; margin-top: .25rem; width: 100%; resize: vertical; }
+
+.schedule-status {
+  background: #20243a;
+  border-inline-start: 4px solid #ab9be8;
+}
