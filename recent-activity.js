@@ -1,6 +1,7 @@
 (()=>{
   const C=window.TRANSFERS_CONFIG||{};
   const list=document.getElementById("recentActivity");
+  const search=document.getElementById("recentActivitySearch");
   const active=document.getElementById("active");
   const count=document.getElementById("activeUsersCount");
   if(!list)return;
@@ -59,19 +60,44 @@
     return "<strong>"+esc(move)+"</strong>: "+esc(row.action||"Updated")+esc(driver)+esc(details);
   }
 
-  function render(){
+  function searchTokens(){
+    return (search?.value||"").toLowerCase().split(/[\s#]+/).filter(Boolean);
+  }
+
+  function matchesActivity(row,tokens){
+    const move=transferMoves.get(String(row.transfer_id))??row.move_number;
+    const haystack=[move==null?"":"Move "+move,row.job_number,row.driver,row.action,
+      row.details,row.actor_name].filter(Boolean).join(" ").toLowerCase();
+    return tokens.every(token=>haystack.includes(token));
+  }
+
+  function render(resetScroll=false){
     const before=[...list.querySelectorAll(".activity-item")].find(item=>item.getBoundingClientRect().bottom>list.getBoundingClientRect().top);
     const anchor=before?{id:before.dataset.activityId,top:before.getBoundingClientRect().top}:null,scroll=list.scrollTop;
 
-    if(!rows.length){
-      list.innerHTML='<div class="activity-empty">No recent activity yet.</div>';
-      return;
-    }
-    list.innerHTML=rows.map(row=>{
+    const tokens=searchTokens();
+    const visibleRows=tokens.length?rows.filter(row=>matchesActivity(row,tokens)):rows;
+    list.innerHTML=visibleRows.map(row=>{
       const when=new Date(row.created_at);
       const stamp=Number.isFinite(when.getTime())?when.toLocaleString():"";
       return '<div class="activity-item" data-activity-id="'+esc(row.id)+'" data-transfer-id="'+esc(row.transfer_id||"")+'" data-activity-action="'+esc(row.action||"")+'"><div class="activity-title">'+actionText(row)+'</div><div class="activity-time">'+esc(stamp)+' · '+esc(row.actor_name||"User")+'</div></div>';
     }).join("");
+    if(!visibleRows.length){
+      list.innerHTML=tokens.length
+        ? '<div class="activity-empty">No matching activity found.</div>'
+        : '<div class="activity-empty">No recent activity yet.</div>';
+    }
+    if(tokens.length&&!dayView&&hasMore&&oldestCreatedAt){
+      const older=document.createElement("button");
+      older.type="button";
+      older.className="activity-search-older";
+      older.textContent="Search older activity";
+      older.onclick=async()=>{
+        older.disabled=true;
+        try{await loadOlder()}finally{older.disabled=false}
+      };
+      list.append(older);
+    }
     list.querySelectorAll(".activity-item[data-transfer-id]").forEach(item=>{
       item.tabIndex=0;
       item.setAttribute("role","button");
@@ -84,7 +110,7 @@
       });
     });
     const restored=anchor&&itemById(anchor.id);
-    if(restored)list.scrollTop=scroll+restored.getBoundingClientRect().top-anchor.top;else list.scrollTop=scroll;
+    if(resetScroll)list.scrollTop=0;else if(restored)list.scrollTop=scroll+restored.getBoundingClientRect().top-anchor.top;else list.scrollTop=scroll;
     markFocus();
   }
 
@@ -116,7 +142,7 @@
       const day={start:start.toISOString(),end:end.toISOString(),label:start.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})};
       const entries=await fetchDay(day);await hydrateMoveNumbers(entries);
       if(version!==viewVersion||account!==sessionUserId)return false;
-      ++loadSequence;dayView=day;rows=entries;sortRows();hasMore=false;updateDayBar();render();
+      ++loadSequence;if(search)search.value="";dayView=day;rows=entries;sortRows();hasMore=false;updateDayBar();render();
       return focusRenderedActivity(data.id);
     }catch(error){if(version===viewVersion&&account===sessionUserId){dayLabel.textContent=error.message;dayBar.hidden=false;dayBar.style.display="flex";}return false;}
   }
@@ -138,7 +164,7 @@
     const before=oldestCreatedAt;
     const twelveHours=new Date(Date.parse(before)-12*60*60*1000).toISOString();
     const {data,error}=await sb.from("transfer_activity")
-      .select("id,transfer_id,action,actor_name,job_number,driver,details,created_at")
+      .select("id,transfer_id,action,actor_name,move_number,job_number,driver,details,created_at")
       .lt("created_at",before)
       .gte("created_at",twelveHours)
       .order("created_at",{ascending:false})
@@ -154,6 +180,7 @@
       if(version===viewVersion&&account===sessionUserId)render();
     }else if(!error){
       hasMore=false;
+      render();
     }
     loadingOlder=false;
   }
@@ -170,7 +197,7 @@
     try{
       let data;
       if(day)data=await fetchDay(day);
-      else{const r=await sb.from("transfer_activity").select("id,transfer_id,action,actor_name,job_number,driver,details,created_at").order("created_at",{ascending:false}).limit(40);if(r.error)throw r.error;data=r.data||[];}
+      else{const r=await sb.from("transfer_activity").select("id,transfer_id,action,actor_name,move_number,job_number,driver,details,created_at").order("created_at",{ascending:false}).limit(40);if(r.error)throw r.error;data=r.data||[];}
       await hydrateMoveNumbers(data);
       if(version!==viewVersion||sequence!==loadSequence||account!==sessionUserId)return false;
       if(day)rows=data;else{const merged=new Map(rows.map(r=>[String(r.id),r]));data.forEach(r=>merged.set(String(r.id),r));rows=[...merged.values()];}
@@ -208,7 +235,9 @@
     await window.TransfersAccess.refresh(session);
     if(!window.TransfersAccess.can("recent_activity"))session=null;
     const nextId=session?.user?.id||null;
+    if(search)search.disabled=!nextId;
     if(!nextId){
+      if(search)search.value="";
       sessionUserId=null;viewVersion++;loadSequence++;dayView=null;focusActivityId=null;updateDayBar();
       rows=[];
       render();
@@ -223,7 +252,7 @@
 
     const userChanged=sessionUserId!==nextId;
     sessionUserId=nextId;
-    if(userChanged){viewVersion++;loadSequence++;dayView=null;rows=[];focusActivityId=null;updateDayBar();}
+    if(userChanged){if(search)search.value="";viewVersion++;loadSequence++;dayView=null;rows=[];focusActivityId=null;updateDayBar();}
 
     await load();
     if(userChanged||!channel)await subscribe();
@@ -235,8 +264,9 @@
     }
   }
 
+  search?.addEventListener("input",()=>render(true));
   list.addEventListener("scroll",()=>{
-    if(list.scrollTop+list.clientHeight>=list.scrollHeight-40)loadOlder();
+    if(!searchTokens().length&&list.scrollTop+list.clientHeight>=list.scrollHeight-40)loadOlder();
   });
 
   document.addEventListener("visibilitychange",()=>{
@@ -246,7 +276,7 @@
   window.addEventListener("online",()=>{if(sessionUserId){load();subscribe()}});
 
   document.addEventListener("transfer-access-changed",()=>{if(!window.TransfersAccess.can("recent_activity")){currentRoleLost()} });
-  function currentRoleLost(){sessionUserId=null;viewVersion++;loadSequence++;dayView=null;focusActivityId=null;updateDayBar();rows=[];if(channel){sb.removeChannel(channel);channel=null}if(fallbackTimer){clearInterval(fallbackTimer);fallbackTimer=null}list.innerHTML="";}
+  function currentRoleLost(){if(search){search.disabled=true;search.value=""}sessionUserId=null;viewVersion++;loadSequence++;dayView=null;focusActivityId=null;updateDayBar();rows=[];if(channel){sb.removeChannel(channel);channel=null}if(fallbackTimer){clearInterval(fallbackTimer);fallbackTimer=null}list.innerHTML="";}
   sb.auth.getSession().then(({data})=>start(data?.session||null));
   sb.auth.onAuthStateChange((_event,session)=>start(session));
 })();

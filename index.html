@@ -11,7 +11,7 @@
       document.documentElement.dataset.theme=saved==="dark"?"dark":"light";
     }catch(_err){}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261130-thin-card-borders">
+  <link rel="stylesheet" href="styles.css?v=20261130-activity-search">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="edit-guard.js?v=20261016-rapid-saves"></script>
   <script src="config.js?v=20261009-permissions"></script>
@@ -428,7 +428,11 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
     </section>
     
     <section class="panel recent-activity-panel">
-      <div class="section-heading"><div><h2>Recent Activity</h2></div><span id="mode" class="mode-badge">Demo</span></div>
+      <div class="section-heading recent-activity-heading">
+        <h2>Recent Activity</h2>
+        <input id="recentActivitySearch" type="search" placeholder="Search activity" aria-label="Search Recent Activity" aria-controls="recentActivity" disabled>
+        <span id="mode" class="mode-badge">Demo</span>
+      </div>
       <div id="recentActivity" class="activity-list"><div class="activity-empty">Loading activity…</div></div>
     </section>
   </aside>
@@ -541,7 +545,7 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 <script src="board-scroll.js?v=20261117-personal-scroll"></script>
 <script src="app.js?v=20261130-eta-attribution-size"></script>
 <script src="order-status.js?v=20261009-permissions"></script>
-<script src="recent-activity.js?v=20261112-created-label"></script>
+<script src="recent-activity.js?v=20261130-search"></script>
 <script src="duplicate-transfer.js?v=20261125-route-docks"></script>
 <script src="duplicate-day.js?v=20261125-route-docks"></script>
 <script src="theme.js?v=20261009-permissions"></script>
