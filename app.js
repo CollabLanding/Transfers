@@ -363,7 +363,7 @@ function makeCard(x,visualTop=null,visualHeight=null,stacked=false){
    '<span class="card-topline"><span class="card-status">'+esc(transferStatusLabel(x))+'</span>'+'<span class="card-move">Move #'+esc(x.move_number??"—")+'</span></span>'+
    '<small class="card-route">'+route.map(([location,dock])=>esc(compactLocation(location))+(dock==null?"":'<sup class="card-route-dock" aria-label="Dock '+esc(dock)+'">'+esc(dock)+'</sup>')).join(" → ")+'</small>'+
    '<b class="card-job">'+esc(x.job_number)+'</b>'+
-   (x.order_status==="In Transit"&&x.departure_eta?'<small class="card-route" translate="no">Google Maps</small>':'')+
+   (x.order_status==="In Transit"&&x.departure_eta?'<small class="card-maps-attribution" translate="no">Google Maps</small>':'')+
    '<span class="card-pallet"><span class="card-pallet-count">'+esc(x.pallet_count)+'</span></span>'+
    '<small class="card-creator">'+esc(x.created_by_name)+'</small>'+
    (deadlines.length?'<span class="card-deadlines">'+deadlines.map(([label,value])=>'<span>'+label+': '+esc(value)+'</span>').join('')+'</span>':'');
