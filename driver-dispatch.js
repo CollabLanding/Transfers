@@ -12,6 +12,40 @@
     ["At Delivery","On Site"],["Delivered","Delivered"]
   ];
   let selection=null, busy=false, request=0, previous=null;
+  let presence=null, presenceReady=false, presenceUserId=null, driverName=null;
+  let pageOpen=true, publishedName=null, presencePending=false;
+
+  async function syncPresence(){
+    if(!presenceReady||presencePending)return;
+    const next=pageOpen&&!document.hidden?driverName:null;
+    if(next===publishedName)return;
+    const channel=presence;
+    presencePending=true;
+    try{
+      const result=next
+        ? await channel.track({user_id:presenceUserId,display_name:next})
+        : await channel.untrack();
+      if(result==="ok"&&presenceReady)publishedName=next;
+    }catch{
+      // The next refresh or reconnect retries presence.
+    }finally{
+      presencePending=false;
+    }
+    if(publishedName===next)syncPresence();
+  }
+
+  function setDriverPresence(name){
+    driverName=name;
+    if(name&&!presence){
+      presence=sb.channel("transfers-active",{config:{presence:{key:presenceUserId}}});
+      presence.subscribe(status=>{
+        presenceReady=status==="SUBSCRIBED";
+        publishedName=null;
+        syncPresence();
+      });
+    }
+    syncPresence();
+  }
 
   function element(tag,text,className){
     const result=document.createElement(tag);
@@ -112,6 +146,7 @@
     const result=await sb.rpc("get_my_driver_dispatches");
     if(generation!==request)return;
     if(result.error){
+      if(result.error.code==="42501")setDriverPresence(null);
       previous=null;
       schedule.replaceChildren();
       dateLabel.textContent="";
@@ -119,6 +154,7 @@
       if(result.error.code==="42501")location.replace("index.html");
       return;
     }
+    setDriverPresence(result.data.driver);
     render(result.data);
     if(clearFeedback||feedback.textContent==="Loading dispatches…")feedback.textContent="";
   }
@@ -156,9 +192,19 @@
 
   const {data:{session}}=await sb.auth.getSession();
   if(!session){location.replace("index.html");return}
+  presenceUserId=session.user.id;
   sb.auth.onAuthStateChange((event)=>{
-    if(event==="SIGNED_OUT"){schedule.replaceChildren();location.replace("index.html")}
+    if(event==="SIGNED_OUT"){
+      request++;
+      pageOpen=false;
+      setDriverPresence(null);
+      schedule.replaceChildren();
+      location.replace("index.html");
+    }
   });
+  document.addEventListener("visibilitychange",syncPresence);
+  window.addEventListener("pagehide",()=>{pageOpen=false;syncPresence()});
+  window.addEventListener("pageshow",()=>{pageOpen=true;syncPresence()});
   await refresh(true);
   window.addEventListener("focus",()=>{if(!busy)refresh()});
   setInterval(()=>{if(!document.hidden&&!busy)refresh()},15000);
