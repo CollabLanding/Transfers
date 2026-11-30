@@ -1869,3 +1869,15 @@ main.transfer-layout > .right-sidebar{top:0}
   line-height:0;
   vertical-align:super;
 }
+
+.card .card-maps-attribution {
+  margin-top: 1px;
+  color: #1f1f1f;
+  font-size: 12px;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: normal;
+}
+html[data-theme="dark"] .card .card-maps-attribution {
+  color: #fff;
+}
