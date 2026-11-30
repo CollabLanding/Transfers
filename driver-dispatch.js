@@ -150,8 +150,9 @@
       previous=null;
       schedule.replaceChildren();
       dateLabel.textContent="";
-      feedback.textContent=result.error.message;
-      if(result.error.code==="42501")location.replace("index.html");
+      feedback.textContent=result.error.code==="42501"
+        ? "Sign in with a Driver account. Ask dispatch to check your account if you need access."
+        : result.error.message;
       return;
     }
     setDriverPresence(result.data.driver);
@@ -187,11 +188,29 @@
   get("driverSignout").onclick=async()=>{
     const {error}=await sb.auth.signOut();
     if(error)feedback.textContent=error.message;
-    else location.replace("index.html");
   };
 
   const {data:{session}}=await sb.auth.getSession();
-  if(!session){location.replace("index.html");return}
+  const login=get("driverLogin");
+  if(!session){
+    feedback.textContent="";
+    login.hidden=false;
+    login.onsubmit=async event=>{
+      event.preventDefault();
+      const submit=login.querySelector('button[type="submit"]');
+      submit.disabled=true;
+      feedback.textContent="Signing in…";
+      const {error}=await sb.auth.signInWithPassword({
+        email:get("driverEmail").value.trim(),password:get("driverPassword").value
+      });
+      if(error){
+        feedback.textContent=error.message;
+        submit.disabled=false;
+      }else location.reload();
+    };
+    return;
+  }
+  get("driverSignout").hidden=false;
   presenceUserId=session.user.id;
   sb.auth.onAuthStateChange((event)=>{
     if(event==="SIGNED_OUT"){
@@ -199,7 +218,7 @@
       pageOpen=false;
       setDriverPresence(null);
       schedule.replaceChildren();
-      location.replace("index.html");
+      location.reload();
     }
   });
   document.addEventListener("visibilitychange",syncPresence);
