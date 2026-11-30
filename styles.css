@@ -1869,3 +1869,31 @@ main.transfer-layout > .right-sidebar{top:0}
   line-height:0;
   vertical-align:super;
 }
+
+.card .card-eta-button {
+  appearance:none;
+  background:none;
+  box-shadow:none;
+  border:0;
+  border-radius:0;
+  padding:0;
+  text-align:left;
+  letter-spacing:0;
+  min-height:0;
+  min-width:0;
+  cursor:pointer;
+}
+.card .card-eta-button:hover,.card .card-eta-button:focus-visible {text-decoration:underline}
+#manualEtaDialog {
+  width:min(24rem, calc(100% - 2rem));
+  border:1px solid var(--muted);
+  border-radius:12px;
+  background:var(--bg);
+  color:inherit;
+  padding:1rem;
+}
+#manualEtaDialog::backdrop {background:#0008}
+#manualEtaForm {display:grid;gap:.65rem}
+#manualEtaForm h2,#manualEtaFeedback {margin:0}
+#manualEtaFeedback:empty {display:none}
+.manual-eta-actions {display:flex;justify-content:flex-end;gap:.5rem}
