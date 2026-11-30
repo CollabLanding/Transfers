@@ -352,7 +352,7 @@ function makeCard(x,visualTop=null,visualHeight=null,stacked=false){
  b.style.top=(Number.isFinite(visualTop)?visualTop:cardBaseTopPx(x))+"px";
  b.style.height=(Number.isFinite(visualHeight)?visualHeight:cardHeightPx(x))+"px";
  b.innerHTML=(x.urgent?'<span class="urgent-tape" aria-hidden="true"></span>':'')+
-   '<span class="card-topline"><span class="card-status">'+esc(x.order_status||"Planned")+'</span>'+'<span class="card-move">Move #'+esc(x.move_number??"—")+'</span></span>'+
+   '<span class="card-topline"><span class="card-status">'+esc(x.order_status==="In Transit"?"In Transit ETA -:--":x.order_status||"Planned")+'</span>'+'<span class="card-move">Move #'+esc(x.move_number??"—")+'</span></span>'+
    '<small class="card-route">'+route.map(([location,dock])=>esc(compactLocation(location))+(dock==null?"":'<sup class="card-route-dock" aria-label="Dock '+esc(dock)+'">'+esc(dock)+'</sup>')).join(" → ")+'</small>'+
    '<b class="card-job">'+esc(x.job_number)+'</b>'+
    '<span class="card-pallet"><span class="card-pallet-count">'+esc(x.pallet_count)+'</span></span>'+
