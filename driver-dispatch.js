@@ -2,7 +2,7 @@
   const {supabaseUrl,supabaseAnonKey}=window.TRANSFERS_CONFIG;
   const sb=window.supabase.createClient(supabaseUrl,supabaseAnonKey);
   const get=id=>document.getElementById(id);
-  const jobs=get("driverJobs"), feedback=get("driverFeedback"), dateLabel=get("driverDate");
+  const schedule=get("driverJobs"), feedback=get("driverFeedback"), dateLabel=get("driverDate");
   const dialog=get("dispatchMessage"), message=get("driverMessageText");
   const messageFeedback=get("driverMessageFeedback"), messageForm=dialog.querySelector("form");
   const send=messageForm.querySelector('[type="submit"]'), cancel=get("driverMessageCancel");
@@ -25,6 +25,20 @@
     return (hours%12||12)+":"+String(minutes).padStart(2,"0")+(hours<12?" AM":" PM");
   }
 
+  function minuteLabel(minutes){
+    return timeLabel(Math.floor(minutes/60)%24+":"+minutes%60);
+  }
+
+  function statusCard(box){
+    const card=element("article","","schedule-status");
+    const heading=element("div","","job-heading");
+    heading.append(element("h2",box.title),element("span",
+      minuteLabel(box.start_minutes)+" – "+minuteLabel(box.end_minutes),"detail"));
+    card.append(heading);
+    if(box.notes)card.append(element("p",box.notes,"notes"));
+    return card;
+  }
+
   function button(label,handler,className){
     const node=element("button",label,className);
     node.type="button";
@@ -40,8 +54,19 @@
       weekday:"long",month:"long",day:"numeric",timeZone:"UTC"
     });
     dateLabel.textContent=[data.driver,date].filter(Boolean).join(" · ");
-    jobs.replaceChildren();
-    for(const job of data.jobs){
+    schedule.replaceChildren();
+    const entries=[
+      ...(data.status_boxes||[]).map(box=>({time:box.start_minutes,box})),
+      ...data.jobs.map(job=>{
+        const [hours,minutes]=job.time.split(":").map(Number);
+        return {time:hours*60+minutes,job};
+      })
+    ].sort((a,b)=>a.time-b.time);
+    for(const {box,job} of entries){
+      if(box){
+        schedule.append(statusCard(box));
+        continue;
+      }
       const card=element("article","");
       const heading=element("div","","job-heading");
       heading.append(element("h2","Move #"+(job.move_number??"—")+" · "+timeLabel(job.time)),
@@ -69,15 +94,15 @@
         dialog.showModal();
       }));
       card.append(actions);
-      jobs.append(card);
+      schedule.append(card);
     }
-    if(!data.driver)jobs.append(element("p","Ask dispatch to link your login to a driver column."));
-    else if(!data.jobs.length)jobs.append(element("p","You have no dispatches scheduled today."));
+    if(!data.driver)schedule.append(element("p","Ask dispatch to link your login to a driver column."));
+    else if(!entries.length)schedule.append(element("p","You have nothing scheduled today."));
   }
 
   function setBusy(value){
     busy=value;
-    jobs.querySelectorAll("button").forEach(node=>{node.disabled=value});
+    schedule.querySelectorAll("button").forEach(node=>{node.disabled=value});
     send.disabled=value;
     cancel.disabled=value;
   }
@@ -88,7 +113,7 @@
     if(generation!==request)return;
     if(result.error){
       previous=null;
-      jobs.replaceChildren();
+      schedule.replaceChildren();
       dateLabel.textContent="";
       feedback.textContent=result.error.message;
       if(result.error.code==="42501")location.replace("index.html");
@@ -132,7 +157,7 @@
   const {data:{session}}=await sb.auth.getSession();
   if(!session){location.replace("index.html");return}
   sb.auth.onAuthStateChange((event)=>{
-    if(event==="SIGNED_OUT"){jobs.replaceChildren();location.replace("index.html")}
+    if(event==="SIGNED_OUT"){schedule.replaceChildren();location.replace("index.html")}
   });
   await refresh(true);
   window.addEventListener("focus",()=>{if(!busy)refresh()});
