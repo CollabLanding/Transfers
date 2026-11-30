@@ -181,7 +181,7 @@ function planningDing(){
 function handleNewTransfer(payload){
   if(String(payload?.new?.driver||"").trim().toLowerCase()==="planning")planningDing();
 }
-function normalize(x){return{packing_slip:x.packing_slip||null,additional_stop:x.additional_stop||"",additional_stop_2:x.additional_stop_2||"",edit_revision:x.edit_revision??0,linked_next_id:x.linked_next_id?String(x.linked_next_id):null,pickup_by_date:x.pickup_by_date||"",pickup_by_time:String(x.pickup_by_time||"").slice(0,5),deliver_by_date:x.deliver_by_date||"",deliver_by_time:String(x.deliver_by_time||"").slice(0,5),dock_number:x.dock_number==null?null:Number(x.dock_number),destination_dock_number:x.destination_dock_number==null?null:Number(x.destination_dock_number),id:String(x.id),scheduled_date:x.scheduled_date,scheduled_time:String(x.scheduled_time||"00:00").slice(0,5),duration_minutes:Number(x.duration_minutes||60),driver:x.driver||"Unassigned",origin:x.origin==="Building 100"?"Sunnyvale 100":x.origin==="Building 200"?"Sunnyvale 200":(x.origin||""),destination:x.destination==="Building 100"?"Sunnyvale 100":x.destination==="Building 200"?"Sunnyvale 200":(x.destination||""),pallet_count:Number(x.pallet_count||0),job_number:x.job_number||"",order_status:x.order_status||"Planned",urgent:Boolean(x.urgent),move_number:x.move_number==null?null:Number(x.move_number),created_by:x.created_by,created_by_name:x.created_by_name||"Unknown",created_at:x.created_at||"",updated_at:x.updated_at||x.created_at||""}}
+function normalize(x){return{manual_eta:String(x.manual_eta||"").slice(0,5),packing_slip:x.packing_slip||null,additional_stop:x.additional_stop||"",additional_stop_2:x.additional_stop_2||"",edit_revision:x.edit_revision??0,linked_next_id:x.linked_next_id?String(x.linked_next_id):null,pickup_by_date:x.pickup_by_date||"",pickup_by_time:String(x.pickup_by_time||"").slice(0,5),deliver_by_date:x.deliver_by_date||"",deliver_by_time:String(x.deliver_by_time||"").slice(0,5),dock_number:x.dock_number==null?null:Number(x.dock_number),destination_dock_number:x.destination_dock_number==null?null:Number(x.destination_dock_number),id:String(x.id),scheduled_date:x.scheduled_date,scheduled_time:String(x.scheduled_time||"00:00").slice(0,5),duration_minutes:Number(x.duration_minutes||60),driver:x.driver||"Unassigned",origin:x.origin==="Building 100"?"Sunnyvale 100":x.origin==="Building 200"?"Sunnyvale 200":(x.origin||""),destination:x.destination==="Building 100"?"Sunnyvale 100":x.destination==="Building 200"?"Sunnyvale 200":(x.destination||""),pallet_count:Number(x.pallet_count||0),job_number:x.job_number||"",order_status:x.order_status||"Planned",urgent:Boolean(x.urgent),move_number:x.move_number==null?null:Number(x.move_number),created_by:x.created_by,created_by_name:x.created_by_name||"Unknown",created_at:x.created_at||"",updated_at:x.updated_at||x.created_at||""}}
 function uniq(values){return [...new Set(values.filter(Boolean).map(v=>String(v).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b))}
 function orderedUniq(values){const out=[],seen=new Set();for(const raw of values){const v=String(raw||"").trim();if(v&&!seen.has(v)){seen.add(v);out.push(v)}}return out}
 function saveLocal(){localStorage.setItem(key,JSON.stringify(items));localStorage.setItem(driverKey,JSON.stringify(drivers));localStorage.setItem(locationKey,JSON.stringify(locations))}
@@ -352,7 +352,9 @@ function makeCard(x,visualTop=null,visualHeight=null,stacked=false){
  b.style.top=(Number.isFinite(visualTop)?visualTop:cardBaseTopPx(x))+"px";
  b.style.height=(Number.isFinite(visualHeight)?visualHeight:cardHeightPx(x))+"px";
  b.innerHTML=(x.urgent?'<span class="urgent-tape" aria-hidden="true"></span>':'')+
-   '<span class="card-topline"><span class="card-status">'+esc(x.order_status==="In Transit"?"In Transit ETA -:--":x.order_status||"Planned")+'</span>'+'<span class="card-move">Move #'+esc(x.move_number??"—")+'</span></span>'+
+   '<span class="card-topline">'+(x.order_status==="In Transit"&&live&&window.TransfersAccess.can("edit_load")
+     ? '<button type="button" class="card-status card-eta-button" aria-label="Edit arrival ETA" title="'+esc(jobStatusLabel(x))+'">'+esc(jobStatusLabel(x))+'</button>'
+     : '<span class="card-status">'+esc(jobStatusLabel(x))+'</span>')+'<span class="card-move">Move #'+esc(x.move_number??"—")+'</span></span>'+
    '<small class="card-route">'+route.map(([location,dock])=>esc(compactLocation(location))+(dock==null?"":'<sup class="card-route-dock" aria-label="Dock '+esc(dock)+'">'+esc(dock)+'</sup>')).join(" → ")+'</small>'+
    '<b class="card-job">'+esc(x.job_number)+'</b>'+
    '<span class="card-pallet"><span class="card-pallet-count">'+esc(x.pallet_count)+'</span></span>'+
@@ -361,8 +363,12 @@ function makeCard(x,visualTop=null,visualHeight=null,stacked=false){
  b.title=[route.map(([location,dock])=>dock==null?location:location+' (Dock '+dock+')').join(' → '),x.job_number,...deadlines.map(([label,value])=>label+': '+value)].join('\n');
  ["top","bottom"].forEach(edge=>{const h=document.createElement("span");h.className="resize-handle resize-"+edge;h.dataset.edge=edge;h.title=edge==="top"?"Drag to change start time and duration":"Drag to change duration";h.addEventListener("pointerdown",e=>beginTransferResize(e,x,b,edge));b.appendChild(h)});
  b.addEventListener("keydown",e=>{if(e.target===b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();edit(x.id)}});
- b.addEventListener("dragstart",e=>{if(!window.TransfersAccess.can("move_load")){e.preventDefault();return}if(e.target.closest?.(".resize-handle,.load-chain")){e.preventDefault();return}ignoreClickUntil=Date.now()+500;draggedTransferId=x.id;window.TransferBoardInteraction?.begin("job-drag",()=>{draggedTransferId=null;dragGrabOffsetPx=0;b.classList.remove("dragging");clearDropPreviews();window.TransferBoardInteraction?.end("job-drag");renderBoard()});dragGrabOffsetPx=transferDragOffset(x,b,e.clientY);b.classList.add("dragging");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",x.id)});
+ b.addEventListener("dragstart",e=>{if(!window.TransfersAccess.can("move_load")){e.preventDefault();return}if(e.target.closest?.(".resize-handle,.load-chain,.card-eta-button")){e.preventDefault();return}ignoreClickUntil=Date.now()+500;draggedTransferId=x.id;window.TransferBoardInteraction?.begin("job-drag",()=>{draggedTransferId=null;dragGrabOffsetPx=0;b.classList.remove("dragging");clearDropPreviews();window.TransferBoardInteraction?.end("job-drag");renderBoard()});dragGrabOffsetPx=transferDragOffset(x,b,e.clientY);b.classList.add("dragging");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",x.id)});
  b.addEventListener("dragend",()=>{window.TransferBoardInteraction?.end("job-drag");stopTransferAutoScroll();draggedTransferId=null;dragGrabOffsetPx=0;E.grid.querySelectorAll(".card.dragging").forEach(card=>card.classList.remove("dragging"));clearDropPreviews()});
+ b.querySelector(".card-eta-button")?.addEventListener("click",event=>{
+  event.stopPropagation();
+  if(Date.now()>=ignoreClickUntil)openManualEta(x);
+ });
  b.onclick=()=>{if(Date.now()<ignoreClickUntil)return;edit(x.id)};
  return b
 }
@@ -876,3 +882,62 @@ E.loginForm.onsubmit=async e=>{e.preventDefault();E.loginMsg.textContent="Signin
   fitPanel();
 })();
 
+
+function jobStatusLabel(job){
+  if(job.order_status!=="In Transit")return job.order_status||"Planned";
+  if(!job.manual_eta)return "In Transit ETA -:--";
+  const [hour,minute]=job.manual_eta.split(":");
+  return "In Transit ETA "+(Number(hour)%12||12)+":"+minute+(Number(hour)<12?" AM":" PM");
+}
+
+const etaDialog=$("manualEtaDialog");
+const etaForm=$("manualEtaForm");
+const etaInput=$("manualEtaTime");
+const etaMaps=$("manualEtaMaps");
+const etaFeedback=$("manualEtaFeedback");
+const etaSave=$("manualEtaSave");
+let etaJob=null;
+
+async function openManualEta(job){
+  etaJob=job;
+  etaInput.value=job.manual_eta||"";
+  etaMaps.hidden=true;
+  etaMaps.removeAttribute("href");
+  etaSave.disabled=false;
+  etaFeedback.textContent="Looking up route addresses…";
+  etaDialog.showModal();
+  const result=await sb.rpc("get_manual_eta_route",{p_id:job.id});
+  if(etaJob!==job||!etaDialog.open)return;
+  if(result.error){etaFeedback.textContent="Could not load route addresses.";return}
+  const {origin,destination}=result.data||{};
+  if(!origin||!destination){
+    etaFeedback.textContent="Add both street addresses on the Locations page to open this route.";
+    return;
+  }
+  const url=new URL("https://www.google.com/maps/dir/");
+  url.search=new URLSearchParams({api:"1",origin,destination,travelmode:"driving"});
+  etaMaps.href=url.href;
+  etaMaps.hidden=false;
+  etaFeedback.textContent="";
+}
+
+$("manualEtaCancel").onclick=()=>etaDialog.close();
+etaDialog.addEventListener("cancel",event=>{if(etaSave.disabled)event.preventDefault()});
+etaForm.onsubmit=async event=>{
+  event.preventDefault();
+  if(!etaJob||etaSave.disabled)return;
+  const job=etaJob;
+  etaSave.disabled=true;
+  $("manualEtaCancel").disabled=true;
+  const result=await sb.from("transfers").update({manual_eta:etaInput.value||null})
+    .eq("id",job.id).eq("order_status","In Transit").eq("edit_revision",job.edit_revision)
+    .select("*").maybeSingle();
+  etaSave.disabled=false;
+  $("manualEtaCancel").disabled=false;
+  if(result.error||!result.data){
+    etaFeedback.textContent=result.error?.message||"This job changed. Close this window and reopen the ETA field.";
+    return;
+  }
+  handleTransferRealtime({eventType:"UPDATE",new:result.data});
+  etaDialog.close();
+};

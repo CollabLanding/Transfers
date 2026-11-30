@@ -11,7 +11,7 @@
       document.documentElement.dataset.theme=saved==="dark"?"dark":"light";
     }catch(_err){}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261125-dock-superscripts">
+  <link rel="stylesheet" href="styles.css?v=20261130-manual-eta">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="edit-guard.js?v=20261016-rapid-saves"></script>
   <script src="config.js?v=20261009-permissions"></script>
@@ -539,7 +539,21 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 <article id="packingPrintSheet"></article>
 <script src="packing-slip.js?v=20261117-origin-sender"></script>
 <script src="board-scroll.js?v=20261117-personal-scroll"></script>
-<script src="app.js?v=20261130-in-transit-eta"></script>
+<dialog id="manualEtaDialog" aria-labelledby="manualEtaHeading">
+  <form id="manualEtaForm">
+    <h2 id="manualEtaHeading">Arrival ETA</h2>
+    <a id="manualEtaMaps" target="_blank" rel="noopener noreferrer" hidden>View in Google Maps</a>
+    <label for="manualEtaTime">Arrival time (Central)</label>
+    <input id="manualEtaTime" type="time" step="60">
+    <small>Leave blank to clear the ETA.</small>
+    <p id="manualEtaFeedback" role="status"></p>
+    <div class="manual-eta-actions">
+      <button id="manualEtaCancel" type="button">Cancel</button>
+      <button id="manualEtaSave" type="submit">Save ETA</button>
+    </div>
+  </form>
+</dialog>
+<script src="app.js?v=20261130-manual-eta"></script>
 <script src="order-status.js?v=20261009-permissions"></script>
 <script src="recent-activity.js?v=20261112-created-label"></script>
 <script src="duplicate-transfer.js?v=20261125-route-docks"></script>
