@@ -181,7 +181,15 @@ function planningDing(){
 function handleNewTransfer(payload){
   if(String(payload?.new?.driver||"").trim().toLowerCase()==="planning")planningDing();
 }
-function normalize(x){return{packing_slip:x.packing_slip||null,additional_stop:x.additional_stop||"",additional_stop_2:x.additional_stop_2||"",edit_revision:x.edit_revision??0,linked_next_id:x.linked_next_id?String(x.linked_next_id):null,pickup_by_date:x.pickup_by_date||"",pickup_by_time:String(x.pickup_by_time||"").slice(0,5),deliver_by_date:x.deliver_by_date||"",deliver_by_time:String(x.deliver_by_time||"").slice(0,5),dock_number:x.dock_number==null?null:Number(x.dock_number),destination_dock_number:x.destination_dock_number==null?null:Number(x.destination_dock_number),id:String(x.id),scheduled_date:x.scheduled_date,scheduled_time:String(x.scheduled_time||"00:00").slice(0,5),duration_minutes:Number(x.duration_minutes||60),driver:x.driver||"Unassigned",origin:x.origin==="Building 100"?"Sunnyvale 100":x.origin==="Building 200"?"Sunnyvale 200":(x.origin||""),destination:x.destination==="Building 100"?"Sunnyvale 100":x.destination==="Building 200"?"Sunnyvale 200":(x.destination||""),pallet_count:Number(x.pallet_count||0),job_number:x.job_number||"",order_status:x.order_status||"Planned",urgent:Boolean(x.urgent),move_number:x.move_number==null?null:Number(x.move_number),created_by:x.created_by,created_by_name:x.created_by_name||"Unknown",created_at:x.created_at||"",updated_at:x.updated_at||x.created_at||""}}
+const departureEtaFormat=new Intl.DateTimeFormat("en-US",{
+  timeZone:"America/Chicago",hour:"numeric",minute:"2-digit"
+});
+function transferStatusLabel(job){
+ if(job.order_status!=="In Transit")return job.order_status||"Planned";
+ const eta=Date.parse(job.departure_eta);
+ return "In Transit ETA "+(Number.isFinite(eta)?departureEtaFormat.format(eta):"-:--");
+}
+function normalize(x){return{departure_eta:x.departure_eta||null,packing_slip:x.packing_slip||null,additional_stop:x.additional_stop||"",additional_stop_2:x.additional_stop_2||"",edit_revision:x.edit_revision??0,linked_next_id:x.linked_next_id?String(x.linked_next_id):null,pickup_by_date:x.pickup_by_date||"",pickup_by_time:String(x.pickup_by_time||"").slice(0,5),deliver_by_date:x.deliver_by_date||"",deliver_by_time:String(x.deliver_by_time||"").slice(0,5),dock_number:x.dock_number==null?null:Number(x.dock_number),destination_dock_number:x.destination_dock_number==null?null:Number(x.destination_dock_number),id:String(x.id),scheduled_date:x.scheduled_date,scheduled_time:String(x.scheduled_time||"00:00").slice(0,5),duration_minutes:Number(x.duration_minutes||60),driver:x.driver||"Unassigned",origin:x.origin==="Building 100"?"Sunnyvale 100":x.origin==="Building 200"?"Sunnyvale 200":(x.origin||""),destination:x.destination==="Building 100"?"Sunnyvale 100":x.destination==="Building 200"?"Sunnyvale 200":(x.destination||""),pallet_count:Number(x.pallet_count||0),job_number:x.job_number||"",order_status:x.order_status||"Planned",urgent:Boolean(x.urgent),move_number:x.move_number==null?null:Number(x.move_number),created_by:x.created_by,created_by_name:x.created_by_name||"Unknown",created_at:x.created_at||"",updated_at:x.updated_at||x.created_at||""}}
 function uniq(values){return [...new Set(values.filter(Boolean).map(v=>String(v).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b))}
 function orderedUniq(values){const out=[],seen=new Set();for(const raw of values){const v=String(raw||"").trim();if(v&&!seen.has(v)){seen.add(v);out.push(v)}}return out}
 function saveLocal(){localStorage.setItem(key,JSON.stringify(items));localStorage.setItem(driverKey,JSON.stringify(drivers));localStorage.setItem(locationKey,JSON.stringify(locations))}
@@ -352,9 +360,10 @@ function makeCard(x,visualTop=null,visualHeight=null,stacked=false){
  b.style.top=(Number.isFinite(visualTop)?visualTop:cardBaseTopPx(x))+"px";
  b.style.height=(Number.isFinite(visualHeight)?visualHeight:cardHeightPx(x))+"px";
  b.innerHTML=(x.urgent?'<span class="urgent-tape" aria-hidden="true"></span>':'')+
-   '<span class="card-topline"><span class="card-status">'+esc(x.order_status==="In Transit"?"In Transit ETA -:--":x.order_status||"Planned")+'</span>'+'<span class="card-move">Move #'+esc(x.move_number??"—")+'</span></span>'+
+   '<span class="card-topline"><span class="card-status">'+esc(transferStatusLabel(x))+'</span>'+'<span class="card-move">Move #'+esc(x.move_number??"—")+'</span></span>'+
    '<small class="card-route">'+route.map(([location,dock])=>esc(compactLocation(location))+(dock==null?"":'<sup class="card-route-dock" aria-label="Dock '+esc(dock)+'">'+esc(dock)+'</sup>')).join(" → ")+'</small>'+
    '<b class="card-job">'+esc(x.job_number)+'</b>'+
+   (x.order_status==="In Transit"&&x.departure_eta?'<small class="card-route" translate="no">Google Maps</small>':'')+
    '<span class="card-pallet"><span class="card-pallet-count">'+esc(x.pallet_count)+'</span></span>'+
    '<small class="card-creator">'+esc(x.created_by_name)+'</small>'+
    (deadlines.length?'<span class="card-deadlines">'+deadlines.map(([label,value])=>'<span>'+label+': '+esc(value)+'</span>').join('')+'</span>':'');
