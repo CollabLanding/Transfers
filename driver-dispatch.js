@@ -8,7 +8,7 @@
   const send=messageForm.querySelector('[type="submit"]'), cancel=get("driverMessageCancel");
   const stages=["Planned","Waiting","Loading","Loaded","In Transit","On Site","Delivered"];
   const driverStatuses=[
-    ["At Pickup","Waiting"],["Loaded","Loaded"],["In Transit","In Transit"],
+    ["At Pickup","Waiting"],["Loading","Loading"],["Loaded","Loaded"],["In Transit","In Transit"],
     ["At Delivery","On Site"],["Delivered","Delivered"]
   ];
   let selection=null, busy=false, request=0, previous=null;
