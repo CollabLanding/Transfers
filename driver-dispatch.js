@@ -1,6 +1,7 @@
 (async()=>{
   const {supabaseUrl,supabaseAnonKey}=window.TRANSFERS_CONFIG;
   const sb=window.supabase.createClient(supabaseUrl,supabaseAnonKey);
+  const preview=new URLSearchParams(location.search).get("preview")==="1";
   const get=id=>document.getElementById(id);
   const schedule=get("driverJobs"), feedback=get("driverFeedback"), dateLabel=get("driverDate");
   const dialog=get("dispatchMessage"), message=get("driverMessageText");
@@ -76,7 +77,8 @@
   function button(label,handler,className){
     const node=element("button",label,className);
     node.type="button";
-    node.onclick=handler;
+    node.disabled=preview;
+    if(!preview)node.onclick=handler;
     return node;
   }
 
@@ -141,27 +143,84 @@
     cancel.disabled=value;
   }
 
-  async function refresh(clearFeedback=false){
-    const generation=++request;
-    const result=await sb.rpc("get_my_driver_dispatches");
-    if(generation!==request)return;
-    if(result.error){
-      if(result.error.code==="42501")setDriverPresence(null);
+  const previewSlot=get("driverPreviewSlot");
+  const boardDate=new Intl.DateTimeFormat("en-CA",{
+    timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"
+  });
+
+  async function loadPreview(){
+    const slot=previewSlot.value;
+    const date=boardDate.format(new Date());
+    const [jobs,statuses]=await Promise.all([
+      sb.from("transfers")
+        .select("id,move_number,time:scheduled_time,status:order_status,origin,origin_dock:dock_number,stop1:additional_stop,stop2:additional_stop_2,destination,destination_dock:destination_dock_number,pallets:pallet_count,notes:job_number,urgent")
+        .eq("driver",slot).eq("scheduled_date",date).order("scheduled_time").order("move_number").order("id"),
+      sb.from("transfer_slot_statuses")
+        .select("start_minutes,end_minutes,status,custom_title,notes")
+        .eq("driver",slot).eq("scheduled_date",date).order("start_minutes").order("end_minutes").order("id")
+    ]);
+    const error=jobs.error||statuses.error;
+    if(error)return {error};
+    return {data:{
+      driver:slot,date,jobs:jobs.data,
+      status_boxes:statuses.data.map(box=>({
+        ...box,title:box.status==="Custom"?(box.custom_title?.trim()||"Custom"):box.status
+      }))
+    }};
+  }
+
+  async function startPreview(session){
+    const previewPanel=get("driverPreview");
+    previewPanel.hidden=false;
+    document.documentElement.dataset.driverPreview="";
+    if(!session){feedback.textContent="Sign in on Transfers to preview Driver View.";return}
+    const access=await sb.rpc("get_transfer_access");
+    const role=access.data?.role,permissions=access.data?.permissions;
+    if(role!=="Owner"&&(role!=="Admin"||!permissions?.view_board||!permissions?.manage_users)){
+      feedback.textContent="Driver View preview requires an Owner or an Admin with board and user access.";
+      return;
+    }
+    const options=await sb.rpc("get_driver_account_options");
+    if(options.error){feedback.textContent=options.error.message;return}
+    for(const slot of options.data.slots)previewSlot.append(new Option(slot,slot));
+    previewSlot.disabled=!options.data.slots.length;
+    feedback.textContent=previewSlot.disabled?"No active drivers are available.":"";
+    previewSlot.onchange=()=>{
       previous=null;
       schedule.replaceChildren();
       dateLabel.textContent="";
-      feedback.textContent=result.error.code==="42501"
+      feedback.textContent=previewSlot.value?"Loading dispatches…":"";
+      refresh(true);
+    };
+    sb.auth.onAuthStateChange(event=>{
+      if(event==="SIGNED_OUT"){request++;location.reload()}
+    });
+    window.addEventListener("focus",()=>refresh());
+    setInterval(()=>{if(!document.hidden)refresh()},15000);
+  }
+
+  async function refresh(clearFeedback=false){
+    const generation=++request;
+    if(preview&&!previewSlot.value)return;
+    const result=await (preview?loadPreview():sb.rpc("get_my_driver_dispatches"));
+    if(generation!==request)return;
+    if(result.error){
+      if(!preview&&result.error.code==="42501")setDriverPresence(null);
+      previous=null;
+      schedule.replaceChildren();
+      dateLabel.textContent="";
+      feedback.textContent=!preview&&result.error.code==="42501"
         ? "Sign in with a Driver account. Ask dispatch to check your account if you need access."
         : result.error.message;
       return;
     }
-    setDriverPresence(result.data.driver);
+    if(!preview)setDriverPresence(result.data.driver);
     render(result.data);
     if(clearFeedback||feedback.textContent==="Loading dispatches…")feedback.textContent="";
   }
 
   async function updateStatus(job,status){
-    if(busy)return;
+    if(preview||busy)return;
     setBusy(true);
     const result=await sb.rpc("update_my_driver_dispatch",{
       p_id:job.id,p_status:status,p_expected_status:job.status,p_message:null
@@ -173,7 +232,7 @@
 
   messageForm.onsubmit=async event=>{
     event.preventDefault();
-    if(busy||!selection||!message.value.trim())return;
+    if(preview||busy||!selection||!message.value.trim())return;
     setBusy(true);
     const result=await sb.rpc("update_my_driver_dispatch",{
       p_id:selection.id,p_status:null,p_expected_status:null,p_message:message.value.trim()
@@ -191,6 +250,7 @@
   };
 
   const {data:{session}}=await sb.auth.getSession();
+  if(preview){await startPreview(session);return}
   const login=get("driverLogin");
   if(!session){
     feedback.textContent="";
