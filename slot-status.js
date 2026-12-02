@@ -1,5 +1,5 @@
 /* Shared status ranges; independent of transfer loading and drag/drop. */
-window.createSlotStatuses = function ({sb, grid, getDate, getUser, report, start, end, px, getLinks, onSelectStatus}) {
+window.createSlotStatuses = function ({sb, grid, getDate, getUser, report, start, end, px, getPx=()=>px, getLinks, onSelectStatus}) {
   const table = 'transfer_slot_statuses', key = 'transfers-slot-statuses-v1';
   const statuses = ['Driving', 'Yard Moves', 'Loading', 'Standby', 'Job Pushed', 'Custom'];
   let rows = [], date = null, generation = 0, selection = null, busy = false, moving = null, resizeCancel = null;
@@ -38,8 +38,8 @@ window.createSlotStatuses = function ({sb, grid, getDate, getUser, report, start
           block.classList.add('slot-status-dragging');
         });
         block.addEventListener('dragend', ()=>{endMove();window.stopTransferAutoScroll?.()});
-        block.style.top = ((row.start_minutes - start) / 15 * px) + 'px';
-        block.style.height = ((row.end_minutes - row.start_minutes) / 15 * px) + 'px';
+        block.style.top = ((row.start_minutes - start) / 15 * getPx()) + 'px';
+        block.style.height = ((row.end_minutes - row.start_minutes) / 15 * getPx()) + 'px';
         block.title = displayStatus(row) + ': ' + time(row.start_minutes) + ' – ' + time(row.end_minutes);
         const label = document.createElement('span'); label.className = 'slot-status-label'; label.textContent = displayStatus(row);
         block.append(label);
@@ -48,7 +48,7 @@ window.createSlotStatuses = function ({sb, grid, getDate, getUser, report, start
         remove.type = 'button'; remove.className = 'slot-status-delete'; remove.textContent = '×';
         remove.setAttribute('aria-label', 'Delete ' + block.title);
         remove.dataset.statusId=row.id;
-        remove.style.top = ((row.start_minutes - start) / 15 * px + 1) + 'px';
+        remove.style.top = ((row.start_minutes - start) / 15 * getPx() + 1) + 'px';
         block.addEventListener('click', e => {
           if (e.target.closest('.slot-resize-handle,.slot-status-delete,.load-chain')) return;
           e.preventDefault(); e.stopPropagation();
@@ -108,10 +108,10 @@ window.createSlotStatuses = function ({sb, grid, getDate, getUser, report, start
     busy=true;block.draggable=false;block.classList.add('slot-status-resizing');handle.setPointerCapture(pointer);
     const move=ev=>{
       if(ev.pointerId!==pointer)return;ev.preventDefault();ev.stopPropagation();window.startTransferAutoScroll?.(ev.clientX,ev.clientY);
-      const raw=start+Math.round((ev.clientY-lane.getBoundingClientRect().top)/px)*15;
+      const raw=start+Math.round((ev.clientY-lane.getBoundingClientRect().top)/getPx())*15;
       if(edge==='top'){const bounds=getLinks?.().resizeBounds('status:'+row.id)||{minStart:start,maxStart:end};begin=Math.max(start,bounds.minStart,Math.min(finish-30,bounds.maxStart,raw));}
       else {const bounds=getLinks?.().resizeBounds('status:'+row.id)||{minEnd:start,maxEnd:end};finish=Math.min(end,bounds.maxEnd,Math.max(begin+30,bounds.minEnd,raw));}
-      block.style.top=((begin-start)/15*px)+'px';block.style.height=((finish-begin)/15*px)+'px';remove.style.top=((begin-start)/15*px+1)+'px';
+      block.style.top=((begin-start)/15*getPx())+'px';block.style.height=((finish-begin)/15*getPx())+'px';remove.style.top=((begin-start)/15*getPx()+1)+'px';
       block.querySelector('.slot-status-label').textContent=displayStatus(row)+' · '+time(begin)+' – '+time(finish);
       block.classList.toggle('is-blocked',!getLinks&&overlap({...row,start_minutes:begin,end_minutes:finish},row.id));
       getLinks?.().previewResize('status:'+row.id,finish,begin);
@@ -142,7 +142,7 @@ window.createSlotStatuses = function ({sb, grid, getDate, getUser, report, start
   function endMove() { window.TransferBoardInteraction?.end("status-drag");getLinks?.().clearPreview(); moving=null; clearMovePreview(); grid.querySelectorAll('.slot-status-dragging').forEach(n=>n.classList.remove('slot-status-dragging')); }
   function movePosition(e,lane) {
     const duration=moving.row.end_minutes-moving.row.start_minutes;
-    const raw=start+Math.round((e.clientY-lane.getBoundingClientRect().top-moving.offset)/px)*15;
+    const raw=start+Math.round((e.clientY-lane.getBoundingClientRect().top-moving.offset)/getPx())*15;
     const begin=getLinks?getLinks().landing('status:'+moving.row.id,raw):Math.max(start,Math.min(end-duration,raw));
     return {driver:lane.dataset.driver,scheduled_date:getDate(),start_minutes:begin,end_minutes:begin+duration};
   }
@@ -153,7 +153,7 @@ window.createSlotStatuses = function ({sb, grid, getDate, getUser, report, start
     const payload=movePosition(e,lane);if(getLinks){e.dataTransfer.dropEffect='move';getLinks().preview('status:'+moving.row.id,lane,payload.start_minutes);return;}const blocked=overlap(payload,moving.row.id);
     e.dataTransfer.dropEffect=blocked?'none':'move';
     const preview=document.createElement('div');preview.className='slot-status-move-preview'+(blocked?' is-blocked':'');
-    preview.style.top=((payload.start_minutes-start)/15*px)+'px';preview.style.height=((payload.end_minutes-payload.start_minutes)/15*px)+'px';
+    preview.style.top=((payload.start_minutes-start)/15*getPx())+'px';preview.style.height=((payload.end_minutes-payload.start_minutes)/15*getPx())+'px';
     preview.textContent=displayStatus(moving.row)+' · '+time(payload.start_minutes)+' – '+time(payload.end_minutes);lane.append(preview);
   },true);
   grid.addEventListener('dragleave',e=>{if(moving&&!grid.contains(e.relatedTarget)){clearMovePreview();getLinks?.().clearPreview();}});
@@ -181,12 +181,12 @@ window.createSlotStatuses = function ({sb, grid, getDate, getUser, report, start
     grid.querySelectorAll('.slot-selection').forEach(n => n.remove());
     if (!selection) return;
     const b = bounds(selection), node = document.createElement('div');
-    node.className = 'slot-selection'; node.style.top = ((b.start_minutes - start) / 15 * px) + 'px';
-    node.style.height = ((b.end_minutes - b.start_minutes) / 15 * px) + 'px';
+    node.className = 'slot-selection'; node.style.top = ((b.start_minutes - start) / 15 * getPx()) + 'px';
+    node.style.height = ((b.end_minutes - b.start_minutes) / 15 * getPx()) + 'px';
     node.textContent = time(b.start_minutes) + ' – ' + time(b.end_minutes);
     selection.lane.append(node);
   }
-  function minute(e, lane) { return Math.max(start, Math.min(end - 15, start + Math.floor((e.clientY - lane.getBoundingClientRect().top) / px) * 15)); }
+  function minute(e, lane) { return Math.max(start, Math.min(end - 15, start + Math.floor((e.clientY - lane.getBoundingClientRect().top) / getPx()) * 15)); }
   grid.addEventListener('pointerdown', e => {if(!window.TransfersAccess.can('create_status'))return;
     if (e.button !== 0 || e.isPrimary === false || dialog.open || busy || !getUser()) return;
     const lane = e.target.closest('.lane');

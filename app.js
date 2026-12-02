@@ -5,7 +5,8 @@ const editorTabId=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.
 let user=null,profile=null,items=[],drivers=[],locations=[],driverSchedule=[],driverDowntime=[],driverCatalog=[],presence=null,dataChannel=null,optionContext=null,ignoreClickUntil=0,draggedDriver=null,draggedTransferId=null,dragGrabOffsetPx=0,audioCtx=null,lastPlanningDing=0,transferInfoBaseline=null;
 let transferAutoScrollFrame=0,transferAutoScrollX=0,transferAutoScrollY=0,transferAutoScrollUpdated=0;
 const $=id=>document.getElementById(id),E={form:$("form"),edit:$("editId"),date:$("date"),time:$("time"),duration:$("duration"),driver:$("driver"),origin:$("origin"),destination:$("destination"),dock:$("dock"),destinationDock:$("destinationDock"),additionalStop:$("additionalStop"),additionalStop2:$("additionalStop2"),pallet:$("pallet"),job:$("job"),status:$("status"),urgent:$("urgent"),save:$("save"),del:$("delete"),cancel:$("cancel"),textDriver:$("textDriver"),msg:$("msg"),slotStatusEditor:$("slotStatusEditor"),slotStatusTitle:$("slotStatusTitle"),slotStatusMeta:$("slotStatusMeta"),slotStatusNotes:$("slotStatusNotes"),slotStatusSave:$("slotStatusSave"),slotStatusCancel:$("slotStatusCancel"),slotStatusClose:$("slotStatusClose"),slotStatusMsg:$("slotStatusMsg"),boardDate:$("boardDate"),grid:$("grid"),title:$("title"),currentTime:$("scheduleCurrentTime"),mode:$("mode"),me:$("me"),email:$("email"),active:$("active"),login:$("login"),loginForm:$("loginForm"),loginEmail:$("loginEmail"),loginPassword:$("loginPassword"),loginMsg:$("loginMsg"),signout:$("signout"),formTitle:$("formTitle"),optionModal:$("optionModal"),optionForm:$("optionForm"),optionTitle:$("optionTitle"),optionLabel:$("optionLabel"),optionName:$("optionName"),optionMsg:$("optionMsg"),optionClose:$("optionClose"),optionCancel:$("optionCancel"),statusHistory:$("statusHistory"),statusHistoryScreen:$("statusHistoryScreen"),statusHistoryBack:$("statusHistoryBack")};
-const key="transfers-demo-v2",driverKey="transfers-demo-drivers-v1",locationKey="transfers-demo-locations-v1",PX15=20,GRID_START=210,GRID_END=1320,GRID_HEIGHT=((GRID_END-GRID_START)/15)*PX15;
+const key="transfers-demo-v2",driverKey="transfers-demo-drivers-v1",locationKey="transfers-demo-locations-v1",GRID_START=210,GRID_END=1320;
+let PX15=20,GRID_HEIGHT=((GRID_END-GRID_START)/15)*PX15;
 const today=()=>{let d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)},add=(iso,n)=>{let d=new Date(iso+"T12:00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)},fmt=t=>{let [h,m]=String(t).slice(0,5).split(":").map(Number);return (h%12||12)+":"+String(m).padStart(2,"0")+" "+(h>=12?"PM":"AM")};
 const minToTime=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"),timeToMin=t=>{let [h,m]=String(t).slice(0,5).split(":").map(Number);return h*60+m};
 function startTransferAutoScroll(clientX,clientY){
@@ -132,6 +133,8 @@ function planningDing(){
     unlockAudio();
     if(!audioCtx||audioCtx.state!=="running")return;
 
+    const volume=(window.TransferPageSettings?.get("volume",user?.id)??100)/100;
+    if(!volume)return;
     const start=audioCtx.currentTime;
     const master=audioCtx.createGain();
     const compressor=audioCtx.createDynamicsCompressor();
@@ -141,7 +144,7 @@ function planningDing(){
     compressor.attack.setValueAtTime(0.003,start);
     compressor.release.setValueAtTime(0.35,start);
 
-    master.gain.setValueAtTime(0.9,start);
+    master.gain.setValueAtTime(0.9*volume,start);
     master.gain.exponentialRampToValueAtTime(0.0001,start+1.25);
     master.connect(compressor);
     compressor.connect(audioCtx.destination);
@@ -294,6 +297,15 @@ function driverVisibleOnDate(name,date){
 }
 function renderBoard(){
  if(window.TransferBoardInteraction?.defer("board",renderBoard))return;
+ const wrap=document.getElementById("gridWrap");
+ const scrollSlots=wrap.scrollTop/PX15;
+ const zoom=(window.TransferPageSettings?.get("zoom",user?.id)??100)/100;
+ const zoomChanged=PX15!==20*zoom;
+ if(zoomChanged){
+  PX15=20*zoom;
+  GRID_HEIGHT=((GRID_END-GRID_START)/15)*PX15;
+  E.grid.style.setProperty("--board-zoom",zoom);
+ }
  const date=E.boardDate.value,day=items.filter(x=>x.scheduled_date===date),laneDrivers=orderedUniq([...drivers,...day.map(x=>x.driver)]).filter(name=>driverVisibleOnDate(name,date));
  E.title.textContent=new Date(date+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"});
  const planningStart=today(),planningEnd=add(planningStart,6);
@@ -330,8 +342,11 @@ function renderBoard(){
    br.appendChild(lane)
  });
  const nowLine=document.createElement("div");nowLine.className="current-time-line hidden";nowLine.setAttribute("aria-hidden","true");br.appendChild(nowLine);
- E.grid.appendChild(br);updateScheduleClock();updateCurrentTimeLine();slotStatuses.render();boxLinks.render();window.TransferEditors?.render()
+ E.grid.appendChild(br);if(zoomChanged)wrap.scrollTop=scrollSlots*PX15;updateScheduleClock();updateCurrentTimeLine();slotStatuses.render();boxLinks.render();window.TransferEditors?.render()
 }
+document.addEventListener("transfer-page-setting-changed",event=>{
+ if(event.detail.name==="zoom"&&event.detail.id===user?.id)renderBoard();
+});
 function driverHeaderDragStart(e){if(!window.TransfersAccess.can("reorder_drivers")){e.preventDefault();return}draggedDriver=e.currentTarget.dataset.driver;window.TransferBoardInteraction?.begin("driver-drag",()=>{driverHeaderDragEnd(e);renderBoard()});e.currentTarget.classList.add("dragging-driver");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("application/x-transfer-driver",draggedDriver)}
 function driverHeaderDragEnd(e){window.TransferBoardInteraction?.end("driver-drag");draggedDriver=null;e.currentTarget.classList.remove("dragging-driver");document.querySelectorAll(".driverhead.driver-dragover").forEach(x=>x.classList.remove("driver-dragover"))}
 function driverHeaderDragOver(e){if(!draggedDriver||draggedDriver===e.currentTarget.dataset.driver)return;e.preventDefault();e.dataTransfer.dropEffect="move";e.currentTarget.classList.add("driver-dragover")}
@@ -779,8 +794,8 @@ document.addEventListener("edit-load-latest",event=>{
  }
 });
 
-const slotStatuses=window.createSlotStatuses({sb,grid:E.grid,getDate:()=>E.boardDate.value,getUser:()=>user,report:msg,start:GRID_START,end:GRID_END,px:PX15,getLinks:()=>boxLinks,onSelectStatus:selectStatusEditor});
-const boxLinks=window.createBoardLinks({sb,grid:E.grid,getDate:()=>E.boardDate.value,getUser:()=>user,getJobs:()=>items,getStatuses:()=>slotStatuses.rows(),report:msg,start:GRID_START,end:GRID_END,px:PX15,applyMove:result=>{(result.jobs||[]).forEach(row=>{syncBoardActionForm(row);replaceItem(row)});slotStatuses.applyRows(result.statuses||[]);if(!live)saveLocal();renderBoard()}});
+const slotStatuses=window.createSlotStatuses({sb,grid:E.grid,getDate:()=>E.boardDate.value,getUser:()=>user,report:msg,start:GRID_START,end:GRID_END,getPx:()=>PX15,getLinks:()=>boxLinks,onSelectStatus:selectStatusEditor});
+const boxLinks=window.createBoardLinks({sb,grid:E.grid,getDate:()=>E.boardDate.value,getUser:()=>user,getJobs:()=>items,getStatuses:()=>slotStatuses.rows(),report:msg,start:GRID_START,end:GRID_END,getPx:()=>PX15,applyMove:result=>{(result.jobs||[]).forEach(row=>{syncBoardActionForm(row);replaceItem(row)});slotStatuses.applyRows(result.statuses||[]);if(!live)saveLocal();renderBoard()}});
 function transferInfoValues(){
   return {
     date:E.date?.value||"",

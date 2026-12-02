@@ -11,7 +11,7 @@
       document.documentElement.dataset.theme=saved==="dark"?"dark":"light";
     }catch(_err){}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261202-chat-resize">
+  <link rel="stylesheet" href="styles.css?v=20261202-profile-settings">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="edit-guard.js?v=20261016-rapid-saves"></script>
   <script src="config.js?v=20261009-permissions"></script>
@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="slot-status.css?v=20261111-centered-grips">
 <link rel="stylesheet" href="status-history.css?v=20261117-reopened-history">
 <script src="popup-dismiss.js?v=20261016" defer></script>
-<script src="site-language.js?v=20261014" defer></script>
+<script src="site-language.js?v=20261202-profile-settings" defer></script>
 <style>#form>.row>label{margin:7px 0}#form .driver-status-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}#form .driver-status-row label,#form .driver-status-row select{min-width:0}#form .route-add-stop-field{flex:0 0 auto;padding-top:27px}#addStop{padding:8px 6px;white-space:nowrap;font-size:12px}#form .additional-stop-field{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:7px 0}#form .additional-stop-row{display:contents}#form .route-row{display:flex;flex-direction:column;gap:0}
 #form .route-endpoint{display:grid;grid-template-columns:minmax(0,1fr) 68px;gap:10px;width:100%}
 #form .route-endpoint label{margin:7px 0;min-width:0}
@@ -527,9 +527,9 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
   <form id="loginForm" class="loginbox"><h1>Transfers</h1><p>Sign in to the transfer board.</p><input id="loginEmail" type="email" placeholder="Email" required><input id="loginPassword" type="password" placeholder="Password" required><button class="primary">Sign In</button><p id="loginMsg"></p></form>
 </div>
 <script src="board-interaction.js?v=20261117-interactions"></script>
-<script src="slot-status.js?v=20261117-interactions"></script>
+<script src="slot-status.js?v=20261202-profile-settings"></script>
 <script src="chain-visual.js?v=20261110-free-drag"></script>
-<script src="board-links.js?v=20261117-latest-preview"></script>
+<script src="board-links.js?v=20261202-profile-settings"></script>
 <script src="status-history.js?v=20261117-reopened-history"></script>
 <script src="editor-bubbles.js?v=20261009-vertical-bubbles"></script>
 <script src="driver-availability.js?v=20261012-overnight"></script>
@@ -544,16 +544,17 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 <article id="packingPrintSheet"></article>
 <script src="packing-slip.js?v=20261117-origin-sender"></script>
 <script src="board-scroll.js?v=20261117-personal-scroll"></script>
-<script src="app.js?v=20261130-en-route-eta-spacing"></script>
+<script src="page-settings.js?v=20261202"></script>
+<script src="app.js?v=20261202-profile-settings"></script>
 <script src="order-status.js?v=20261009-permissions"></script>
 <script src="recent-activity.js?v=20261130-search"></script>
 <script src="duplicate-transfer.js?v=20261125-route-docks"></script>
 <script src="duplicate-day.js?v=20261125-route-docks"></script>
 <script src="theme.js?v=20261009-permissions"></script>
 <script src="chat-typing.js?v=20261014"></script>
-<script src="chat.js?v=20261202-chat-height"></script>
+<script src="chat.js?v=20261202-profile-settings"></script>
 <script src="sms.js?v=20261125-dock-punctuation"></script>
-<script src="user-profile.js?v=20261117-personal-scroll"></script>
+<script src="user-profile.js?v=20261202-profile-settings"></script>
 
 <script>
 /* Center status-note text vertically, including wrapped notes and resized fields. */

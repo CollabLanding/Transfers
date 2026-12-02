@@ -11,14 +11,14 @@
       document.documentElement.dataset.theme=saved==="dark"?"dark":"light";
     }catch(_err){}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261026-below-header-scroll">
+  <link rel="stylesheet" href="styles.css?v=20261202-profile-settings">
   <link rel="stylesheet" href="recovery.css?v=20261113-owner">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="edit-guard.js?v=20261016-rapid-saves"></script>
   <script src="config.js?v=20261009-permissions"></script>
   <script src="access-control.js?v=20261125-driver-dispatch"></script>
 <script src="popup-dismiss.js?v=20261016" defer></script>
-<script src="site-language.js?v=20261014" defer></script>
+<script src="site-language.js?v=20261202-profile-settings" defer></script>
 </head>
 <body class="header-scroll-shell">
 <header>
@@ -61,4 +61,4 @@
 </main>
 <dialog id="recoveryPreview" aria-labelledby="recoveryPreviewTitle"><div class="recovery-heading"><h2 id="recoveryPreviewTitle">Review Recovery</h2><button id="closeRecoveryPreview" type="button" aria-label="Close preview">×</button></div><p id="previewCount"></p><p class="recovery-help">A backup is saved before recovery. Flagged records are skipped. If any eligible record changes after this preview, recovery stops without applying changes.</p><div class="recovery-scroll"><table><thead><tr><th>Record</th><th>Action</th><th>Before → After</th></tr></thead><tbody id="previewRows"></tbody></table></div><div class="recovery-tools"><button id="previewPrev" type="button">←</button><span id="previewPage"></span><button id="previewNext" type="button">→</button></div><label class="recovery-check"><input id="reviewConfirmed" type="checkbox">I reviewed these changes</label><p id="applyMessage" role="status"></p><div class="recovery-tools"><button id="cancelRecovery" type="button">Cancel</button><button id="applyRecovery" type="button" class="primary" disabled>Apply Recovery</button></div></dialog>
 
-<script src="recovery.js?v=20261113-owner"></script><script src="theme.js?v=20261009-permissions"></script><script src="user-profile.js?v=20261016-account-options"></script></body></html>
+<script src="recovery.js?v=20261113-owner"></script><script src="theme.js?v=20261009-permissions"></script><script src="user-profile.js?v=20261202-profile-settings"></script></body></html>

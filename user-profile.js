@@ -3,7 +3,7 @@
  const config=window.TRANSFERS_CONFIG||{},sb=window.supabase.createClient(config.supabaseUrl,config.supabaseAnonKey);
  const dialog=document.createElement("dialog");dialog.className="user-profile-dialog";
  dialog.setAttribute("aria-labelledby","userProfileTitle");
- dialog.innerHTML='<div class="panelhead"><h2 id="userProfileTitle">My Profile</h2><button class="iconbtn profile-close" type="button" aria-label="Close profile">×</button></div><form id="userProfileForm"><label>Account Type<span id="profileRole"></span></label><label>Username<span id="profileUsername"></span></label><label>Email<span id="profileEmail"></span></label><div class="profile-color-row"><label>Bubble color<input id="profileBubbleColor" type="color" value="#1d5c8f"></label><span id="profileBubblePreview" class="editor-bubble profile-bubble-preview" aria-label="Your bubble preview"></span></div><p class="profile-help">Your bubble shows when you open a transfer to edit it.</p><h3 class="profile-language-heading">Language</h3><div id="profileLanguage"></div><p><a href="password.html">Change Password</a></p><p id="userProfileMessage" role="status" aria-live="polite"></p><div class="modalactions"><button type="button" class="profile-close">Cancel</button><button id="saveUserProfile" type="submit" class="primary">Save Profile</button></div></form>';
+ dialog.innerHTML='<div class="panelhead"><h2 id="userProfileTitle">My Profile</h2><button class="iconbtn profile-close" type="button" aria-label="Close profile">×</button></div><form id="userProfileForm"><label>Account Type<span id="profileRole"></span></label><label>Username<span id="profileUsername"></span></label><label>Email<span id="profileEmail"></span></label><div class="profile-color-row"><label>Bubble color<input id="profileBubbleColor" type="color" value="#1d5c8f"></label><span id="profileBubblePreview" class="editor-bubble profile-bubble-preview" aria-label="Your bubble preview"></span></div><h3>Settings</h3><div class="profile-settings-row"><div id="profileLanguage"></div></div><div id="profileBoardSettings" class="profile-settings-row"></div><p><a href="password.html">Change Password</a></p><p id="userProfileMessage" role="status" aria-live="polite"></p><div class="modalactions"><button type="button" class="profile-close">Cancel</button><button id="saveUserProfile" type="submit" class="primary">Save Profile</button></div></form>';
  document.body.appendChild(dialog);
  const roleLabel=document.getElementById("accessRoleLabel");
  if(roleLabel)dialog.querySelector("#profileRole").appendChild(roleLabel);
@@ -21,11 +21,36 @@
   scrollPicker=document.createElement("select");scrollPicker.id="profileScrollSize";scrollPicker.setAttribute("aria-label","Scroll size");scrollPicker.disabled=true;
   for(const minutes of window.BoardScroll.sizes){const option=document.createElement("option");option.value=String(minutes);option.textContent=minutes+" min";scrollPicker.append(option)}
   const help=document.createElement("small");help.textContent="Applies immediately. Saved for your account on this browser.";
-  field.append(scrollPicker,help);form.querySelector(".profile-language-heading").before(field);
+  field.append(scrollPicker,help);$("profileBoardSettings").append(field);
   scrollPicker.addEventListener("change",()=>{
    if(!account)return;
    if(!window.BoardScroll.set(account.id,Number(scrollPicker.value))){message.textContent="Could not save scroll size on this browser.";scrollPicker.value=String(window.BoardScroll.get(account.id))}
   });
+ }
+
+ const pageSettings=window.TransferPageSettings;
+ const pageFields=[];
+ if(pageSettings){
+  for(const {name,title,min,max,step,container} of [
+   {name:"volume",title:"Volume",min:0,max:100,step:1,container:$("profileLanguage").parentElement},
+   {name:"zoom",title:"Board zoom",min:75,max:150,step:5,container:$("profileBoardSettings")}
+  ]){
+   const field=document.createElement("label");
+   const input=document.createElement("input");
+   const output=document.createElement("output");
+   input.type="range";input.min=min;input.max=max;input.step=step;input.disabled=true;
+   input.id="profile-"+name;input.setAttribute("aria-label",title);output.setAttribute("for",input.id);
+   field.append(title,input,output);container.append(field);
+   const restore=id=>{input.value=pageSettings.get(name,id);output.value=input.value+"%"};
+   input.addEventListener("input",()=>{
+    if(!account)return;
+    if(!pageSettings.set(name,account.id,Number(input.value))){
+     message.textContent="Could not save this setting on this browser.";
+     restore(account.id);
+    }else output.value=input.value+"%";
+   });
+   pageFields.push({input,restore});
+  }
  }
 
  const color=value=>/^#[0-9a-f]{6}$/i.test(value||"")?value:"#1d5c8f";
@@ -37,11 +62,12 @@
  async function open(){
   updateRole();
   if(scrollPicker)scrollPicker.disabled=true;
+  for(const {input} of pageFields)input.disabled=true;
   const token=++version;account=null;displayName="";message.textContent="Loading profile…";save.disabled=true;picker.disabled=true;$("profileUsername").textContent="";$("profileEmail").textContent="";dialog.showModal();
   try{
    const result=await sb.auth.getUser();if(result.error)throw result.error;if(!result.data.user)throw new Error("Sign in to edit your profile.");
    const user=result.data.user,r=await sb.from("profiles").select("display_name,bubble_color").eq("id",user.id).maybeSingle();if(r.error)throw r.error;if(token!==version)return;
-   account=user;if(scrollPicker){scrollPicker.value=String(window.BoardScroll.get(user.id));scrollPicker.disabled=false;}displayName=r.data?.display_name||user.user_metadata?.display_name||user.email?.split("@")[0]||"User";
+   account=user;for(const {input,restore} of pageFields){restore(user.id);input.disabled=false;}if(scrollPicker){scrollPicker.value=String(window.BoardScroll.get(user.id));scrollPicker.disabled=false;}displayName=r.data?.display_name||user.user_metadata?.display_name||user.email?.split("@")[0]||"User";
    $("profileUsername").textContent=displayName;$("profileEmail").textContent=user.email||"";picker.value=color(r.data?.bubble_color);updatePreview();message.textContent="";save.disabled=false;picker.disabled=false;
   }catch(error){if(token===version)message.textContent=error.message||"Could not load your profile."}
  }

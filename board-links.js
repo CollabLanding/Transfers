@@ -1,5 +1,5 @@
 /* One shared link graph for job and status boxes. */
-window.createBoardLinks=function({sb,grid,getDate,getUser,getJobs,getStatuses,applyMove,report,start,end,px}){
+window.createBoardLinks=function({sb,grid,getDate,getUser,getJobs,getStatuses,applyMove,report,start,end,px,getPx=()=>px}){
  const storageKey='transfers-board-links-v1';let edges=[],busy=false,ready=!sb,loadToken=0,cancelDrag=null,pendingLink=null;
  const mins=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};
  function nodes(){return [...getJobs().map(r=>({key:'job:'+r.id,kind:'job',id:r.id,driver:r.driver,date:r.scheduled_date,start:mins(r.scheduled_time),end:mins(r.scheduled_time)+r.duration_minutes,row:r})),...getStatuses().map(r=>({key:'status:'+r.id,kind:'status',id:r.id,driver:r.driver,date:r.scheduled_date,start:r.start_minutes,end:r.end_minutes,row:r}))]}
@@ -24,7 +24,7 @@ window.createBoardLinks=function({sb,grid,getDate,getUser,getJobs,getStatuses,ap
   const above=resizeFollowers(key,true),aboveIds=new Set(above.map(n=>n.key)),delta=finish-anchor.end,topDelta=(begin??anchor.start)-anchor.start;
   for(const n of [...above,...resizeFollowers(key)])for(const el of grid.querySelectorAll('[data-box-key],.slot-status-delete')){
    const match=el.dataset.boxKey===n.key||(n.kind==='status'&&el.dataset.statusId===n.id);
-   if(match){resizePreview.push({el,top:el.style.top});el.style.top=(parseFloat(el.style.top)+(aboveIds.has(n.key)?topDelta:delta)/15*px)+'px'}
+   if(match){resizePreview.push({el,top:el.style.top});el.style.top=(parseFloat(el.style.top)+(aboveIds.has(n.key)?topDelta:delta)/15*getPx())+'px'}
   }
   window.TransferChainVisual?.renderLinks?.(grid,edges);
  }
@@ -99,7 +99,7 @@ window.createBoardLinks=function({sb,grid,getDate,getUser,getJobs,getStatuses,ap
    const ids=keysFor(key),members=nodes().filter(n=>ids.has(n.key)),anchor=members.find(n=>n.key===key);if(!anchor)return;
    const boxes=members.map(n=>{
     const el=document.createElement('div');el.className='linked-box-preview';
-    el.style.height=((n.end-n.start)/15*px)+'px';
+    el.style.height=((n.end-n.start)/15*getPx())+'px';
     el.textContent=n.kind==='status'?(n.row.status==='Custom'?(String(n.row.custom_title||'').trim()||'Custom'):n.row.status):(members.length>1?'Linked Load':('Move '+(n.row.move_number??'')));
     return {node:n,el};
    });
@@ -112,7 +112,7 @@ window.createBoardLinks=function({sb,grid,getDate,getUser,getJobs,getStatuses,ap
    previewState.lane=lane;lane.classList.add('dragover');
   }
   const delta=minute-previewState.anchor.start;
-  for(const {node,el} of previewState.boxes)el.style.top=((node.start+delta-start)/15*px)+'px';
+  for(const {node,el} of previewState.boxes)el.style.top=((node.start+delta-start)/15*getPx())+'px';
  }
  function preview(key,lane,minute){
   // This is one replaceable target, never a queue of positions or saved moves.
