@@ -151,12 +151,15 @@ html[data-theme="dark"] *{scrollbar-color:#46525e #151c23}
 /* Right sidebar: Team Chat above Active Users */
 main{grid-template-columns:380px minmax(0,1fr) 186px}
 .right-sidebar{width:186px;display:flex;flex-direction:column;align-items:flex-end;gap:16px;position:sticky;top:18px}
-.chat-panel{width:100%;padding:14px;display:flex;flex-direction:column;min-width:0}
+.chat-panel{position:relative;width:100%;padding:14px;display:flex;flex-direction:column;min-width:0}
 .active-users-panel{width:155px;position:static;top:auto;margin-bottom:0;padding:18px}
 .chat-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .chat-heading h2{margin:0;font-size:18px}
 .chat-heading small{font-size:9px;font-weight:900;letter-spacing:.1em;color:#2f8f5b}
 .chat-history{display:flex;flex-direction:column;height:148px}
+.chat-resize{position:absolute;right:14px;bottom:0;left:14px;height:14px;display:grid;place-items:center;cursor:ns-resize;touch-action:none;user-select:none}
+.chat-resize::after{content:"";width:24px;height:4px;border-radius:3px;background:var(--muted);opacity:.6}
+.chat-resize:hover::after,.chat-resize:focus-visible::after{opacity:1}
 .chat-list{flex:1;min-height:0;overflow:auto;padding-right:2px}
 .chat-history .chat-typing-indicator:empty,.chat-history .chat-note:empty{display:none}
 .chat-history .chat-note,.chat-history .chat-typing-indicator{flex-shrink:0}

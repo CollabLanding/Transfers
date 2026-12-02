@@ -11,7 +11,7 @@
       document.documentElement.dataset.theme=saved==="dark"?"dark":"light";
     }catch(_err){}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261130-wider-columns">
+  <link rel="stylesheet" href="styles.css?v=20261202-chat-resize">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="edit-guard.js?v=20261016-rapid-saves"></script>
   <script src="config.js?v=20261009-permissions"></script>
@@ -450,7 +450,7 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
     </section>
     <section class="panel chat-panel" aria-label="Team chat">
       <div class="chat-heading"><div class="chat-title-row"><h2>Team Chat</h2><button id="clearChat" class="chat-clear hidden" type="button">Clear Chat</button></div><small>LIVE</small></div>
-      <div class="chat-history">
+      <div id="chatHistory" class="chat-history">
         <div id="chatList" class="chat-list" aria-live="polite"><div class="chat-empty">Loading chat…</div></div>
         <div id="chatNote" class="chat-note" aria-live="polite"></div>
       </div>
@@ -462,6 +462,7 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
         </div>
         <button id="chatSend" class="primary" type="submit">Send</button>
       </form>
+      <div id="chatResize" class="chat-resize" role="separator" tabindex="0" aria-label="Resize Team Chat" aria-controls="chatHistory" aria-valuemin="96" aria-valuemax="640" aria-valuenow="148"></div>
     </section>
   </aside>
 </main>
@@ -550,7 +551,7 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 <script src="duplicate-day.js?v=20261125-route-docks"></script>
 <script src="theme.js?v=20261009-permissions"></script>
 <script src="chat-typing.js?v=20261014"></script>
-<script src="chat.js?v=20261014-typing"></script>
+<script src="chat.js?v=20261202-chat-resize"></script>
 <script src="sms.js?v=20261125-dock-punctuation"></script>
 <script src="user-profile.js?v=20261117-personal-scroll"></script>
 

@@ -12,6 +12,37 @@
 
   if(!list||!form||!input||!send)return;
 
+  const resizeHandle=document.getElementById("chatResize");
+  const history=document.getElementById("chatHistory");
+  if(resizeHandle&&history){
+    const min=Number(resizeHandle.getAttribute("aria-valuemin"));
+    const max=Number(resizeHandle.getAttribute("aria-valuemax"));
+    const setHeight=height=>{
+      const pinned=list.scrollHeight-list.scrollTop-list.clientHeight<=2;
+      const size=Math.min(max,Math.max(min,Math.round(height)));
+      history.style.height=size+"px";
+      resizeHandle.setAttribute("aria-valuenow",String(size));
+      if(pinned)list.scrollTop=list.scrollHeight;
+    };
+    let drag;
+    resizeHandle.addEventListener("pointerdown",event=>{
+      if(!event.isPrimary||event.button!==0)return;
+      drag={id:event.pointerId,y:event.clientY,height:history.offsetHeight};
+      resizeHandle.setPointerCapture(event.pointerId);
+    });
+    resizeHandle.addEventListener("pointermove",event=>{
+      if(drag?.id===event.pointerId)setHeight(drag.height+event.clientY-drag.y);
+    });
+    resizeHandle.addEventListener("lostpointercapture",()=>{drag=null});
+    resizeHandle.addEventListener("keydown",event=>{
+      const height=history.offsetHeight;
+      const sizes={ArrowUp:height-16,ArrowDown:height+16,Home:min,End:max};
+      if(!Object.hasOwn(sizes,event.key))return;
+      event.preventDefault();
+      setHeight(sizes[event.key]);
+    });
+  }
+
   function esc(s){
     return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
   }
