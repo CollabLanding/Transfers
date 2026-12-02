@@ -14,9 +14,18 @@
 
   const resizeHandle=document.getElementById("chatResize");
   const history=document.getElementById("chatHistory");
-  if(resizeHandle&&history){
+  const setChatResizeAccount=setupChatResize();
+  function setupChatResize(){
+    if(!resizeHandle||!history)return ()=>{};
     const min=Number(resizeHandle.getAttribute("aria-valuemin"));
     const max=Number(resizeHandle.getAttribute("aria-valuemax"));
+    const defaultHeight=Number(resizeHandle.getAttribute("aria-valuenow"));
+    let accountId=null,drag;
+    const storageKey=()=>"transfers-chat-height:"+accountId;
+    const saveHeight=()=>{
+      if(!accountId)return;
+      try{localStorage.setItem(storageKey(),resizeHandle.getAttribute("aria-valuenow"))}catch{}
+    };
     const setHeight=height=>{
       const pinned=list.scrollHeight-list.scrollTop-list.clientHeight<=2;
       const size=Math.min(max,Math.max(min,Math.round(height)));
@@ -24,7 +33,6 @@
       resizeHandle.setAttribute("aria-valuenow",String(size));
       if(pinned)list.scrollTop=list.scrollHeight;
     };
-    let drag;
     resizeHandle.addEventListener("pointerdown",event=>{
       if(!event.isPrimary||event.button!==0)return;
       drag={id:event.pointerId,y:event.clientY,height:history.offsetHeight};
@@ -33,14 +41,32 @@
     resizeHandle.addEventListener("pointermove",event=>{
       if(drag?.id===event.pointerId)setHeight(drag.height+event.clientY-drag.y);
     });
-    resizeHandle.addEventListener("lostpointercapture",()=>{drag=null});
+    resizeHandle.addEventListener("lostpointercapture",event=>{
+      if(drag?.id!==event.pointerId)return;
+      if(history.offsetHeight!==drag.height)saveHeight();
+      drag=null;
+    });
     resizeHandle.addEventListener("keydown",event=>{
       const height=history.offsetHeight;
       const sizes={ArrowUp:height-16,ArrowDown:height+16,Home:min,End:max};
       if(!Object.hasOwn(sizes,event.key))return;
       event.preventDefault();
       setHeight(sizes[event.key]);
+      saveHeight();
     });
+    return id=>{
+      if(accountId===id)return;
+      accountId=id;
+      drag=null;
+      let height=defaultHeight;
+      if(accountId){
+        try{
+          const saved=Number(localStorage.getItem(storageKey()));
+          if(Number.isInteger(saved)&&saved>=min&&saved<=max)height=saved;
+        }catch{}
+      }
+      setHeight(height);
+    };
   }
 
   function esc(s){
@@ -144,6 +170,7 @@
     await window.TransfersAccess.refresh(session);
     if(!window.TransfersAccess.can("chat"))session=null;
     currentUser=session?.user||null;
+    setChatResizeAccount(currentUser?.id??null);
     if(!currentUser){
       await typing.stop();
       list.innerHTML='<div class="chat-empty">Sign in to use Team Chat.</div>';
@@ -289,7 +316,7 @@
   });
 
   document.addEventListener("transfer-access-changed",()=>{if(!window.TransfersAccess.can("chat")){currentRoleLost()} });
-  function currentRoleLost(){typing.stop();currentUser=null;if(channel){sb.removeChannel(channel);channel=null}list.innerHTML="";}
+  function currentRoleLost(){typing.stop();currentUser=null;setChatResizeAccount(null);if(channel){sb.removeChannel(channel);channel=null}list.innerHTML="";}
   sb.auth.getSession().then(({data})=>start(data?.session||null));
   sb.auth.onAuthStateChange((_event,session)=>start(session));
 })();
