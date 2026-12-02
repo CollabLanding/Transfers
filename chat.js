@@ -96,23 +96,25 @@
     }catch(_err){}
   }
 
-  function playIncomingClick(){
+  function playIncomingDing(){
+    const volume=(window.TransferPageSettings?.get("volume",currentUser?.id)??100)/100;
+    if(!volume)return;
     try{
       unlockAudio();
       if(!audioCtx||audioCtx.state!=="running")return;
       const now=audioCtx.currentTime;
-      const osc=audioCtx.createOscillator();
-      const gain=audioCtx.createGain();
-      osc.type="sine";
-      osc.frequency.setValueAtTime(920,now);
-      osc.frequency.exponentialRampToValueAtTime(620,now+0.055);
-      gain.gain.setValueAtTime(0.0001,now);
-      gain.gain.exponentialRampToValueAtTime(0.15,now+0.006);
-      gain.gain.exponentialRampToValueAtTime(0.0001,now+0.075);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now+0.08);
+      for(const [frequency,level,duration] of [[880,.14,.30],[1320,.055,.22]]){
+        const tone=audioCtx.createOscillator();
+        const gain=audioCtx.createGain();
+        tone.frequency.value=frequency;
+        gain.gain.setValueAtTime(.0001,now);
+        gain.gain.linearRampToValueAtTime(level*volume,now+.012);
+        gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+        tone.connect(gain);
+        gain.connect(audioCtx.destination);
+        tone.start(now);
+        tone.stop(now+duration);
+      }
     }catch(_err){}
   }
 
@@ -198,7 +200,7 @@
         const row=payload.new;
         const fromSomeoneElse=String(row?.user_id||"")!==String(currentUser?.id||"");
         upsert(row);
-        if(fromSomeoneElse)playIncomingClick();
+        if(fromSomeoneElse)playIncomingDing();
       })
       .on("postgres_changes",{event:"DELETE",schema:"public",table:"transfer_chat_messages"},payload=>removeMessage(payload.old))
       .subscribe();
