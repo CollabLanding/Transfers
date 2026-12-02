@@ -884,7 +884,7 @@ E.loginForm.onsubmit=async e=>{e.preventDefault();E.loginMsg.textContent="Signin
     const viewportHeight = viewport?.height || window.innerHeight;
     const top = Math.max(16, board.getBoundingClientRect().top - viewportTop);
     const height = Math.max(0, Math.floor(viewportHeight - top - 16));
-    board.style.setProperty("--transfers-panel-height", height + "px");
+    board.parentElement.style.setProperty("--transfers-panel-height", height + "px");
   }
   function scheduleFit() {
     if (!frame) frame = requestAnimationFrame(fitPanel);
