@@ -39,7 +39,7 @@
       resizeHandle.setPointerCapture(event.pointerId);
     });
     resizeHandle.addEventListener("pointermove",event=>{
-      if(drag?.id===event.pointerId)setHeight(drag.height+event.clientY-drag.y);
+      if(drag?.id===event.pointerId)setHeight(drag.height+drag.y-event.clientY);
     });
     resizeHandle.addEventListener("lostpointercapture",event=>{
       if(drag?.id!==event.pointerId)return;
@@ -48,7 +48,7 @@
     });
     resizeHandle.addEventListener("keydown",event=>{
       const height=history.offsetHeight;
-      const sizes={ArrowUp:height-16,ArrowDown:height+16,Home:min,End:max};
+      const sizes={ArrowUp:height+16,ArrowDown:height-16,Home:min,End:max};
       if(!Object.hasOwn(sizes,event.key))return;
       event.preventDefault();
       setHeight(sizes[event.key]);

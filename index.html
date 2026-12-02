@@ -11,7 +11,7 @@
       document.documentElement.dataset.theme=saved==="dark"?"dark":"light";
     }catch(_err){}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261202-profile-settings">
+  <link rel="stylesheet" href="styles.css?v=20261202-chat-anchor">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="edit-guard.js?v=20261016-rapid-saves"></script>
   <script src="config.js?v=20261009-permissions"></script>
@@ -37,6 +37,14 @@ main.transfer-layout>.transfer-sidebar{min-width:0;align-items:stretch}
 main.transfer-layout>.transfer-sidebar>.panel{width:100%;min-width:0;max-width:100%}
 main.transfer-layout>.right-sidebar{flex-direction:column;align-items:stretch;min-width:0}
 main.transfer-layout>.right-sidebar>.panel{width:100%;min-width:0;max-width:100%;align-self:stretch;flex:0 0 auto}
+main.transfer-layout>.right-sidebar{flex:none;height:max(360px,calc(100dvh - 114px))}
+main.transfer-layout>.right-sidebar>.active-users-panel{position:static;flex:0 1 auto;min-height:0;margin-bottom:0;overflow:auto}
+main.transfer-layout>.right-sidebar>.chat-panel{margin-top:auto;max-height:100%}
+main.transfer-layout>.right-sidebar:has(>.active-users-panel:not([data-access-denied="true"]))>.chat-panel{max-height:calc(100% - 82px)}
+@media(min-width:1181px){
+ main.transfer-layout>.right-sidebar{height:max(260px,var(--transfers-panel-height,calc(100dvh - 114px)))}
+}
+
 html[data-left-sidebar-access="false"] main.transfer-layout>.transfer-sidebar{display:none}
 @media(min-width:1181px){
  html[data-left-sidebar-access="true"][data-sidebar-access="true"] body main.transfer-layout{grid-template-columns:380px minmax(0,1fr) 270px!important}
@@ -449,6 +457,7 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
       <div id="active" class="active-users-list"><div class="active-empty">Connecting…</div></div>
     </section>
     <section class="panel chat-panel" aria-label="Team chat">
+      <div id="chatResize" class="chat-resize" role="separator" tabindex="0" aria-label="Resize Team Chat" aria-controls="chatHistory" aria-valuemin="96" aria-valuemax="640" aria-valuenow="148"></div>
       <div class="chat-heading"><div class="chat-title-row"><h2>Team Chat</h2><button id="clearChat" class="chat-clear hidden" type="button">Clear Chat</button></div><small>LIVE</small></div>
       <div id="chatHistory" class="chat-history">
         <div id="chatList" class="chat-list" aria-live="polite"><div class="chat-empty">Loading chat…</div></div>
@@ -462,7 +471,6 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
         </div>
         <button id="chatSend" class="primary" type="submit">Send</button>
       </form>
-      <div id="chatResize" class="chat-resize" role="separator" tabindex="0" aria-label="Resize Team Chat" aria-controls="chatHistory" aria-valuemin="96" aria-valuemax="640" aria-valuenow="148"></div>
     </section>
   </aside>
 </main>
@@ -545,14 +553,14 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 <script src="packing-slip.js?v=20261117-origin-sender"></script>
 <script src="board-scroll.js?v=20261117-personal-scroll"></script>
 <script src="page-settings.js?v=20261202"></script>
-<script src="app.js?v=20261202-profile-settings"></script>
+<script src="app.js?v=20261202-chat-anchor"></script>
 <script src="order-status.js?v=20261009-permissions"></script>
 <script src="recent-activity.js?v=20261130-search"></script>
 <script src="duplicate-transfer.js?v=20261125-route-docks"></script>
 <script src="duplicate-day.js?v=20261125-route-docks"></script>
 <script src="theme.js?v=20261009-permissions"></script>
 <script src="chat-typing.js?v=20261014"></script>
-<script src="chat.js?v=20261202-profile-settings"></script>
+<script src="chat.js?v=20261202-chat-anchor"></script>
 <script src="sms.js?v=20261125-dock-punctuation"></script>
 <script src="user-profile.js?v=20261202-driver-preview"></script>
 
