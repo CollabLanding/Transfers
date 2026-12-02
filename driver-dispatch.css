@@ -72,3 +72,20 @@ textarea { display: block; margin-top: .25rem; width: 100%; resize: vertical; }
   font: inherit;
 }
 #driverLogin button { margin-top: 1rem; }
+
+#driverPreview { margin: 1rem 0; }
+#driverPreview a { color: #a8daff; }
+#driverPreview select {
+  display: block;
+  width: min(24rem, 100%);
+  min-height: 44px;
+  margin-top: .25rem;
+  padding: .5rem .7rem;
+  border: 1px solid #526576;
+  border-radius: .5rem;
+  background: #263543;
+  color: inherit;
+  font: inherit;
+}
+#driverPreview p { color: #b4c5d4; }
+html[data-driver-preview] .actions button:disabled { cursor: default; }

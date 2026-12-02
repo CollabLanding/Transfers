@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-title" content="Driver Transfers">
   <link rel="manifest" href="driver-transfers.webmanifest">
   <link rel="apple-touch-icon" href="driver-transfers-192.png">
-  <link rel="stylesheet" href="driver-dispatch.css?v=3">
+  <link rel="stylesheet" href="driver-dispatch.css?v=4">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script defer src="driver-dispatch.js?v=5"></script>
+  <script defer src="driver-dispatch.js?v=6"></script>
 </head>
 <body>
   <main>
@@ -22,6 +22,12 @@
       </div>
       <button id="driverSignout" type="button" hidden>Sign out</button>
     </header>
+    <section id="driverPreview" hidden aria-label="Driver view preview">
+      <a href="index.html">Back to Transfers</a>
+      <label for="driverPreviewSlot">Preview Driver View</label>
+      <select id="driverPreviewSlot" disabled><option value="">Select a driver</option></select>
+      <p>Read-only preview. Status and messaging buttons are disabled.</p>
+    </section>
     <p id="driverFeedback" role="status">Loading dispatches…</p>
     <form id="driverLogin" hidden>
       <label for="driverEmail">Email</label>

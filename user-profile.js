@@ -9,7 +9,23 @@
  if(roleLabel)dialog.querySelector("#profileRole").appendChild(roleLabel);
  const signOut=document.getElementById("signout");
  if(signOut){signOut.type="button";const actions=document.createElement("div");actions.className="modalactions profile-account-actions";actions.style.marginTop="16px";actions.appendChild(signOut);dialog.appendChild(actions);signOut.addEventListener("click",()=>dialog.close());}
- const updateRole=()=>{if(!roleLabel)dialog.querySelector("#profileRole").textContent=window.TransfersAccess?.role||""};
+ const driverPreview=document.createElement("a");
+ driverPreview.href="driver-dispatch.html?preview=1";
+ driverPreview.target="_blank";
+ driverPreview.rel="noopener";
+ driverPreview.textContent="Preview Driver View";
+ driverPreview.hidden=true;
+ if(document.getElementById("gridWrap")){
+  const row=document.createElement("p");row.append(driverPreview);
+  dialog.querySelector('a[href="password.html"]').parentElement.after(row);
+  row.hidden=true;
+ }
+ const updateRole=()=>{
+  const access=window.TransfersAccess;
+  if(!roleLabel)dialog.querySelector("#profileRole").textContent=access?.role||"";
+  driverPreview.hidden=!(access?.isAdmin()&&access.can("view_board")&&access.can("manage_users"));
+  if(driverPreview.parentElement)driverPreview.parentElement.hidden=driverPreview.hidden;
+ };
  document.addEventListener("transfer-access-changed",updateRole);
  const mountLanguage=()=>window.SiteLanguage.mount(dialog.querySelector("#profileLanguage"));
  if(window.SiteLanguage)mountLanguage();else document.addEventListener("site-language-ready",mountLanguage,{once:true});
