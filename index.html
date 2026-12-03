@@ -20,9 +20,11 @@
 <link rel="stylesheet" href="status-history.css?v=20261117-reopened-history">
 <script src="popup-dismiss.js?v=20261016" defer></script>
 <script src="site-language.js?v=20261203-pickup-drop" defer></script>
-<style>#form>.row>label{margin:7px 0}#form .driver-status-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}#form .driver-status-row label,#form .driver-status-row select{min-width:0}#form .route-row{display:flex;flex-direction:column;gap:5px;--route-columns:minmax(0,1fr) 80px 80px 43px}
+<style>#form>.row>label{margin:7px 0}#form .driver-status-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}#form .driver-status-row label,#form .driver-status-row select{min-width:0}#form .route-row{display:flex;flex-direction:column;align-items:stretch;gap:5px;--route-columns:minmax(0,1fr) 80px 80px 43px}
 #form .route-stop-row,#form .route-column-head{display:grid;grid-template-columns:var(--route-columns);align-items:center;gap:5px;min-width:0}
 #form .route-column-head{color:var(--muted);font-size:11px;font-weight:700}
+#form .route-column-head>:first-child{padding-inline-start:10px}
+#form .route-column-head>:is(:nth-child(2),:last-child){padding-inline-start:5px}
 #form .additional-stop-row{display:grid;gap:5px}
 #form .route-add-stop-field{margin:3px 0 7px}
 #addPickup,#addDrop{padding:8px 6px;white-space:nowrap;font-size:12px}
