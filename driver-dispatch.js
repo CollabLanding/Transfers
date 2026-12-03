@@ -7,6 +7,10 @@
   const dialog=get("dispatchMessage"), message=get("driverMessageText");
   const messageFeedback=get("driverMessageFeedback"), messageForm=dialog.querySelector("form");
   const send=messageForm.querySelector('[type="submit"]'), cancel=get("driverMessageCancel");
+  const messagesButton=get("driverMessages"), historyList=get("driverMessageHistory");
+  const olderMessages=get("driverMessageOlder"), historyFeedback=get("driverHistoryFeedback");
+  const messageTime=new Intl.DateTimeFormat("en-US",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Chicago"});
+  let historyRequest=0, historyCursor=null;
   const stages=["Planned","Waiting","Loading","Loaded","In Transit","On Site","Delivered"];
   const driverStatuses=[
     ["At Pickup","Waiting"],["Loading","Loading"],["Loaded","Loaded"],["In Transit","In Transit"],
@@ -115,20 +119,33 @@
       if(job.urgent)card.append(element("p","Urgent","urgent"));
       if(job.notes)card.append(element("p",job.notes,"notes"));
 
+      const stops=[job.stop1,job.stop2].map(stop=>stop?.trim()).filter(Boolean);
+      const completed=job.status==="Delivered"?stops.length:Number(job.stops_delivered||0);
+      if(stops.length){
+        const progress=element("ol","","delivery-stops");
+        progress.setAttribute("aria-label","Delivery stops");
+        for(const [index,stop] of [...stops,job.destination].entries()){
+          const final=index===stops.length,done=final?job.status==="Delivered":index<completed;
+          const row=element("li","");
+          row.append(element("span",(final?"Final · ":"Stop "+(index+1)+" · ")+stop));
+          if(done)row.append(element("span","Delivered","stop-done"));
+          else if(!final&&index===completed&&stages.includes(job.status)){
+            row.append(button("Mark delivered",()=>deliverStop(job,index+1,stop),"primary"));
+          }else row.append(element("span","Pending","detail"));
+          progress.append(row);
+        }
+        card.append(progress);
+      }
+
       const actions=element("div","","actions");
       const current=stages.indexOf(job.status);
       for(const [label,status] of driverStatuses){
+        if(status==="Delivered"&&completed<stops.length)continue;
         if(current>=0&&stages.indexOf(status)>current){
-          actions.append(button(label,()=>updateStatus(job,status),"primary"));
+          actions.append(button(status==="Delivered"&&stops.length?"Deliver final stop":label,()=>updateStatus(job,status),"primary"));
         }
       }
-      actions.append(button("Message Dispatch",()=>{
-        selection=job;
-        get("driverMessageLabel").textContent="Message for Move #"+(job.move_number??"—")+" (posted to Team Chat)";
-        message.value="";
-        messageFeedback.textContent="";
-        dialog.showModal();
-      }));
+      actions.append(button("Messages",()=>openMessages(job)));
       card.append(actions);
       schedule.append(card);
     }
@@ -153,7 +170,7 @@
     const date=boardDate.format(new Date());
     const [jobs,statuses]=await Promise.all([
       sb.from("transfers")
-        .select("id,move_number,time:scheduled_time,status:order_status,origin,origin_dock:dock_number,stop1:additional_stop,stop2:additional_stop_2,destination,destination_dock:destination_dock_number,pallets:pallet_count,notes:job_number,urgent")
+        .select("id,move_number,time:scheduled_time,status:order_status,origin,origin_dock:dock_number,stop1:additional_stop,stop2:additional_stop_2,destination,destination_dock:destination_dock_number,pallets:pallet_count,notes:job_number,urgent,stops_delivered:driver_stops_delivered,revision:edit_revision")
         .eq("driver",slot).eq("scheduled_date",date).order("scheduled_time").order("move_number").order("id"),
       sb.from("transfer_slot_statuses")
         .select("start_minutes,end_minutes,status,custom_title,notes")
@@ -205,7 +222,10 @@
     const result=await (preview?loadPreview():sb.rpc("get_my_driver_dispatches"));
     if(generation!==request)return;
     if(result.error){
-      if(!preview&&result.error.code==="42501")setDriverPresence(null);
+      if(!preview&&result.error.code==="42501"){
+        setDriverPresence(null);
+        messagesButton.hidden=true;
+      }
       previous=null;
       schedule.replaceChildren();
       dateLabel.textContent="";
@@ -214,7 +234,7 @@
         : result.error.message;
       return;
     }
-    if(!preview)setDriverPresence(result.data.driver);
+    if(!preview){setDriverPresence(result.data.driver);messagesButton.hidden=false;}
     render(result.data);
     if(clearFeedback||feedback.textContent==="Loading dispatches…")feedback.textContent="";
   }
@@ -230,19 +250,76 @@
     setBusy(false);
   }
 
+  async function deliverStop(job,stop,location){
+    if(preview||busy)return;
+    setBusy(true);
+    try{
+      const result=await sb.rpc("deliver_my_driver_stop",{
+        p_id:job.id,p_stop:stop,p_expected_revision:job.revision
+      });
+      feedback.textContent=result.error?.message||"Delivered at "+location+".";
+      await refresh();
+    }finally{setBusy(false)}
+  }
+
+  async function loadMessages(append=false){
+    const token=++historyRequest;
+    olderMessages.disabled=true;
+    historyFeedback.textContent="Loading messages…";
+    const result=await sb.rpc("get_my_driver_messages",{
+      p_before:append?historyCursor:null,p_move_number:selection?.move_number??null
+    });
+    if(token!==historyRequest||!dialog.open)return;
+    olderMessages.disabled=false;
+    if(result.error){historyFeedback.textContent=result.error.message;return}
+    const rows=result.data.slice(0,50);
+    const nodes=rows.map(row=>{
+      const item=element("li","");
+      const time=element("time",messageTime.format(new Date(row.created_at)));
+      time.dateTime=row.created_at;
+      item.append(time,element("p",row.message));
+      return item;
+    });
+    if(append)historyList.append(...nodes);
+    else{historyList.replaceChildren(...nodes);historyList.scrollTop=0}
+    historyCursor=rows.at(-1)?.id??null;
+    olderMessages.hidden=result.data.length<=50;
+    historyFeedback.textContent=historyList.children.length?"":"No messages sent yet.";
+  }
+
+  function openMessages(job=null){
+    if(preview||busy)return;
+    selection=job;
+    messageForm.hidden=!job;
+    get("driverMessageScope").textContent=job?"Sent to dispatch for Move #"+(job.move_number??"—"):"Messages you sent to dispatch";
+    message.value="";
+    messageFeedback.textContent="";
+    historyList.replaceChildren();
+    historyCursor=null;
+    olderMessages.hidden=true;
+    dialog.showModal();
+    loadMessages();
+  }
+
+  messagesButton.onclick=()=>openMessages();
+  olderMessages.onclick=()=>loadMessages(true);
   messageForm.onsubmit=async event=>{
     event.preventDefault();
     if(preview||busy||!selection||!message.value.trim())return;
     setBusy(true);
-    const result=await sb.rpc("update_my_driver_dispatch",{
-      p_id:selection.id,p_status:null,p_expected_status:null,p_message:message.value.trim()
-    });
-    setBusy(false);
-    if(result.error){messageFeedback.textContent=result.error.message;return}
-    dialog.close();
-    feedback.textContent="Message sent to dispatch in Team Chat.";
+    messageFeedback.textContent="Sending…";
+    try{
+      const result=await sb.rpc("update_my_driver_dispatch",{
+        p_id:selection.id,p_status:null,p_expected_status:null,p_message:message.value.trim()
+      });
+      if(result.error){messageFeedback.textContent=result.error.message;return}
+      message.value="";
+      messageFeedback.textContent="Sent to dispatch in Team Chat.";
+      await loadMessages();
+    }finally{setBusy(false)}
   };
   cancel.onclick=()=>dialog.close();
+  dialog.addEventListener("close",()=>{historyRequest++});
   dialog.addEventListener("cancel",event=>{if(busy)event.preventDefault()});
   get("driverSignout").onclick=async()=>{
     const {error}=await sb.auth.signOut();

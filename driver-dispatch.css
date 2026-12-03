@@ -89,3 +89,17 @@ textarea { display: block; margin-top: .25rem; width: 100%; resize: vertical; }
 }
 #driverPreview p { color: #b4c5d4; }
 html[data-driver-preview] .actions button:disabled { cursor: default; }
+
+.driver-header-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.delivery-stops, #driverMessageHistory { display: grid; gap: .5rem; margin: .8rem 0; padding: 0; list-style: none; }
+.delivery-stops li {
+  display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; justify-content: space-between;
+  padding: .5rem 0; border-top: 1px solid #394b5b;
+}
+.delivery-stops .stop-done { color: #a5e5bb; }
+#dispatchMessage { max-height: calc(100dvh - 2rem); overflow: auto; }
+#driverMessageHistory { max-height: min(34dvh, 20rem); overflow: auto; }
+#driverMessageHistory li { padding: .65rem; background: #263543; border-radius: .5rem; overflow-wrap: anywhere; }
+#driverMessageHistory p { margin: .2rem 0 0; white-space: pre-wrap; }
+#driverMessageHistory time { color: #b4c5d4; font-size: .85rem; }
+#driverHistoryFeedback:empty { display: none; }
