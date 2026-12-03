@@ -6,14 +6,14 @@
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const total=lines=>lines.reduce((sum,line)=>sum+Number(line.pallets||0),0);
  const partNotes=lines=>lines.flatMap(line=>(line.parts||[]).map(part=>part.un||part.number)).filter(Boolean).join(" | ");
- const routeFields=["origin","additionalStop","additionalStop2","destination"];
+ const routeFields=["origin","additionalStop","additionalStop2","additionalStop3","additionalStop4","destination"];
  const routeLocation=id=>{
   const name=$(id)?.value?.trim()||"";
   return name.startsWith("__")?"":name;
  };
  const route=()=>routeFields.map(routeLocation).filter(Boolean).join(" → ");
  function legForStop(stop){
-  const types=["Pickup",$("stopType")?.value||"",$("stopType2")?.value||"","Drop"];
+  const types=["Pickup",$("stopType")?.value||"",$("stopType2")?.value||"",$("stopType3")?.value||"",$("stopType4")?.value||"","Drop"];
   const points=routeFields.map((id,index)=>({name:routeLocation(id),type:types[index],index})).filter(point=>point.name);
   const index=points.findIndex(point=>point.index===stop);
   if(index<0)return {from:"",to:""};
@@ -316,7 +316,7 @@
   }catch(e){locationAddresses=[];addressError="Location addresses could not load. You can enter them in the BOL."}
   finally{button.disabled=false}
   list.replaceChildren();
-  for(let stop=0;stop<=2;stop++){
+  for(let stop=0;stop<routeFields.length-1;stop++){
    const existing=saved?.filter(line=>(line.stop||0)===stop)||[];
    const leg=legForStop(stop);
    if(stop&&!existing.length&&(!leg.from||!leg.to))continue;

@@ -109,7 +109,7 @@
     el("reportScope").textContent=(scope.from?date(scope.from):"All history")+" — "+date(scope.to)+" · "+(scope.driver||"All driver slots");
     el("reportUpdated").textContent="Run "+new Date().toLocaleString();
     const statuses=[...new Set(rows.filter(r=>!r.deleted).map(r=>r.status))].sort();if(window.TransfersAccess.can("deleted_records"))statuses.push("Deleted");el("recordStatus").innerHTML='<option value="">All statuses</option>'+statuses.map(s=>'<option value="'+esc(s)+'">'+esc(s)+'</option>').join("");
-    const locations=[...new Set([...locationCatalog,...rows.filter(r=>r.type==="Job").flatMap(r=>[r.origin,r.additional_stop,r.additional_stop_2,r.destination])].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+    const locations=[...new Set([...locationCatalog,...rows.filter(r=>r.type==="Job").flatMap(r=>[r.origin,r.additional_stop,r.additional_stop_2,r.additional_stop_3,r.additional_stop_4,r.destination])].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
     for(const id of ["recordOrigin","recordDestination"]){
       el(id).innerHTML='<button type="button">Clear selection</button>'+locations.map(name=>'<label><input type="checkbox" value="'+esc(name)+'"> '+esc(name)+'</label>').join("");
       el(id).closest("details").open=false;
@@ -130,7 +130,7 @@
     };
     try{
       const [jobs,slots,deleted,locations]=await Promise.all([
-        D.fetchAll(query("transfers","id,scheduled_date,scheduled_time,driver,job_number,move_number,origin,additional_stop,additional_stop_2,destination,order_status,pallet_count,duration_minutes","scheduled_time"),()=>token===generation),
+        D.fetchAll(query("transfers","id,scheduled_date,scheduled_time,driver,job_number,move_number,origin,additional_stop,additional_stop_2,additional_stop_3,additional_stop_4,destination,order_status,pallet_count,duration_minutes","scheduled_time"),()=>token===generation),
         D.fetchAll(query("transfer_slot_statuses","id,scheduled_date,start_minutes,end_minutes,driver,status,custom_title,notes","start_minutes"),()=>token===generation),
         D.fetchAll(query("summary_deleted_records","*","deleted_at"),()=>token===generation),
         D.fetchAll(()=>sb.from("transfer_locations").select("name").order("name"),()=>token===generation)

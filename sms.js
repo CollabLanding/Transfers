@@ -52,6 +52,8 @@
       [transfer.origin,transfer.dock_number],
       [transfer.additional_stop],
       [transfer.additional_stop_2],
+      [transfer.additional_stop_3],
+      [transfer.additional_stop_4],
       [transfer.destination,transfer.destination_dock_number]
     ].filter(([location])=>location)
       .map(([location,dock])=>dock==null||dock===""?location:location+" dock "+dock)
@@ -115,7 +117,7 @@
     modal.classList.remove("hidden");
 
     const {data,error}=await sb.from("transfers")
-      .select("id,move_number,scheduled_date,scheduled_time,duration_minutes,driver,origin,destination,additional_stop,additional_stop_2,pallet_count,dock_number,destination_dock_number,job_number,order_status,urgent")
+      .select("id,move_number,scheduled_date,scheduled_time,duration_minutes,driver,origin,destination,additional_stop,additional_stop_2,additional_stop_3,additional_stop_4,pallet_count,dock_number,destination_dock_number,job_number,order_status,urgent")
       .eq("id",id)
       .single();
     if(error){

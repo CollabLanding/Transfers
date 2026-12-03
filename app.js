@@ -192,21 +192,29 @@ function transferStatusLabel(job){
  const eta=Date.parse(job.departure_eta);
  return "En Route ETA "+(Number.isFinite(eta)?departureEtaFormat.format(eta):"-:--");
 }
-function normalize(x){return{departure_eta:x.departure_eta||null,packing_slip:x.packing_slip||null,additional_stop:x.additional_stop||"",additional_stop_2:x.additional_stop_2||"",stop_type:x.stop_type||"",stop_type_2:x.stop_type_2||"",edit_revision:x.edit_revision??0,linked_next_id:x.linked_next_id?String(x.linked_next_id):null,pickup_by_date:x.pickup_by_date||"",pickup_by_time:String(x.pickup_by_time||"").slice(0,5),deliver_by_date:x.deliver_by_date||"",deliver_by_time:String(x.deliver_by_time||"").slice(0,5),dock_number:x.dock_number==null?null:Number(x.dock_number),destination_dock_number:x.destination_dock_number==null?null:Number(x.destination_dock_number),id:String(x.id),scheduled_date:x.scheduled_date,scheduled_time:String(x.scheduled_time||"00:00").slice(0,5),duration_minutes:Number(x.duration_minutes||60),driver:x.driver||"Unassigned",origin:x.origin==="Building 100"?"Sunnyvale 100":x.origin==="Building 200"?"Sunnyvale 200":(x.origin||""),destination:x.destination==="Building 100"?"Sunnyvale 100":x.destination==="Building 200"?"Sunnyvale 200":(x.destination||""),pallet_count:Number(x.pallet_count||0),job_number:x.job_number||"",order_status:x.order_status||"Planned",urgent:Boolean(x.urgent),move_number:x.move_number==null?null:Number(x.move_number),created_by:x.created_by,created_by_name:x.created_by_name||"Unknown",created_at:x.created_at||"",updated_at:x.updated_at||x.created_at||""}}
+function normalize(x){return{departure_eta:x.departure_eta||null,packing_slip:x.packing_slip||null,additional_stop:x.additional_stop||"",additional_stop_2:x.additional_stop_2||"",additional_stop_3:x.additional_stop_3||"",additional_stop_4:x.additional_stop_4||"",stop_type:x.stop_type||"",stop_type_2:x.stop_type_2||"",stop_type_3:x.stop_type_3||"",stop_type_4:x.stop_type_4||"",edit_revision:x.edit_revision??0,linked_next_id:x.linked_next_id?String(x.linked_next_id):null,pickup_by_date:x.pickup_by_date||"",pickup_by_time:String(x.pickup_by_time||"").slice(0,5),deliver_by_date:x.deliver_by_date||"",deliver_by_time:String(x.deliver_by_time||"").slice(0,5),dock_number:x.dock_number==null?null:Number(x.dock_number),destination_dock_number:x.destination_dock_number==null?null:Number(x.destination_dock_number),id:String(x.id),scheduled_date:x.scheduled_date,scheduled_time:String(x.scheduled_time||"00:00").slice(0,5),duration_minutes:Number(x.duration_minutes||60),driver:x.driver||"Unassigned",origin:x.origin==="Building 100"?"Sunnyvale 100":x.origin==="Building 200"?"Sunnyvale 200":(x.origin||""),destination:x.destination==="Building 100"?"Sunnyvale 100":x.destination==="Building 200"?"Sunnyvale 200":(x.destination||""),pallet_count:Number(x.pallet_count||0),job_number:x.job_number||"",order_status:x.order_status||"Planned",urgent:Boolean(x.urgent),move_number:x.move_number==null?null:Number(x.move_number),created_by:x.created_by,created_by_name:x.created_by_name||"Unknown",created_at:x.created_at||"",updated_at:x.updated_at||x.created_at||""}}
 function uniq(values){return [...new Set(values.filter(Boolean).map(v=>String(v).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b))}
 function orderedUniq(values){const out=[],seen=new Set();for(const raw of values){const v=String(raw||"").trim();if(v&&!seen.has(v)){seen.add(v);out.push(v)}}return out}
 function saveLocal(){localStorage.setItem(key,JSON.stringify(items));localStorage.setItem(driverKey,JSON.stringify(drivers));localStorage.setItem(locationKey,JSON.stringify(locations))}
-function loadLocal(){try{items=(JSON.parse(localStorage.getItem(key)||"[]")||[]).map(normalize)}catch{items=[]}try{drivers=JSON.parse(localStorage.getItem(driverKey)||"[]")||[]}catch{drivers=[]}try{locations=JSON.parse(localStorage.getItem(locationKey)||'["Sunnyvale 100","Sunnyvale 200"]')||[]}catch{locations=["Sunnyvale 100","Sunnyvale 200"]}drivers=orderedUniq(["Planning",...drivers,...items.map(x=>x.driver)]);locations=uniq([...locations,...items.flatMap(x=>[x.origin,x.destination,x.additional_stop,x.additional_stop_2]),"Sunnyvale 100","Sunnyvale 200"])}
+function loadLocal(){try{items=(JSON.parse(localStorage.getItem(key)||"[]")||[]).map(normalize)}catch{items=[]}try{drivers=JSON.parse(localStorage.getItem(driverKey)||"[]")||[]}catch{drivers=[]}try{locations=JSON.parse(localStorage.getItem(locationKey)||'["Sunnyvale 100","Sunnyvale 200"]')||[]}catch{locations=["Sunnyvale 100","Sunnyvale 200"]}drivers=orderedUniq(["Planning",...drivers,...items.map(x=>x.driver)]);locations=uniq([...locations,...items.flatMap(x=>[x.origin,x.destination,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4]),"Sunnyvale 100","Sunnyvale 200"])}
 function fillSelect(select,values,placeholder,addText,sentinel,preserve){let current=preserve??select.value;select.innerHTML='<option value="" disabled>'+esc(placeholder)+'</option>'+values.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("")+(window.TransfersAccess.can(sentinel==="__add_driver__"?"driver_profiles":"locations")?'<option value="'+sentinel+'">＋ '+esc(addText)+'</option>':'');if(values.includes(current))select.value=current;else select.value=""}
+const stopFields=["","2","3","4"].map(suffix=>({
+ location:$("additionalStop"+suffix),type:$("stopType"+suffix),
+ section:$("additionalStopField"+suffix),remove:$("removeStop"+suffix),
+ locationKey:"additional_stop"+(suffix?"_"+suffix:""),typeKey:"stop_type"+(suffix?"_"+suffix:"")
+}));
 function matchAdditionalStopWidths(){
  const width=E.origin.getBoundingClientRect().width;if(!width)return;
- for(const field of [E.additionalStop,E.additionalStop2]){
+ for(const {location:field} of stopFields){
   const value=width+"px";field.style.width=value;field.style.minWidth="0";field.style.maxWidth=value;
   const group=field.closest(".additional-stop-field");group.style.flex="0 0 "+value;group.style.width=value;
  }
 }
 new ResizeObserver(matchAdditionalStopWidths).observe(E.origin);
-function renderOptions(){let dv=E.driver.value||"Planning",ov=E.origin.value,tv=E.destination.value;fillSelect(E.driver,drivers,"Select driver","Add a Driver…","__add_driver__",window.TransfersAccess.role==="Vendor"?"Planning":dv);E.driver.disabled=window.TransfersAccess.role==="Vendor";fillSelect(E.origin,locations,"Select origin","Add a Location…","__add_location__",ov);fillSelect(E.destination,locations,"Select destination","Add a Location…","__add_location__",tv);fillSelect(E.additionalStop,locations,"Select location","Add a Location…","__add_location__",E.additionalStop.value);E.additionalStop.options[0].disabled=false;fillSelect(E.additionalStop2,locations,"Select location","Add a Location…","__add_location__",E.additionalStop2.value);E.additionalStop2.options[0].disabled=false;matchAdditionalStopWidths()}
+function renderOptions(){let dv=E.driver.value||"Planning",ov=E.origin.value,tv=E.destination.value;fillSelect(E.driver,drivers,"Select driver","Add a Driver…","__add_driver__",window.TransfersAccess.role==="Vendor"?"Planning":dv);E.driver.disabled=window.TransfersAccess.role==="Vendor";fillSelect(E.origin,locations,"Select origin","Add a Location…","__add_location__",ov);fillSelect(E.destination,locations,"Select destination","Add a Location…","__add_location__",tv);for(const {location} of stopFields){
+ fillSelect(location,locations,"Select location","Add a Location…","__add_location__",location.value);
+ location.options[0].disabled=false;
+}matchAdditionalStopWidths()}
 const activeUserRows=new Map();
 let activeUsersSignature="",presenceRemovalTimer=null;
 const PRESENCE_GRACE_MS=15000;
@@ -368,7 +376,7 @@ function deadlineText(date,time){
 }
 function makeCard(x,visualTop=null,visualHeight=null,stacked=false){
  const deadlines=[["PU",deadlineText(x.pickup_by_date,x.pickup_by_time)],["DL",deadlineText(x.deliver_by_date,x.deliver_by_time)]].filter(([,value])=>value);
- const route=[[x.origin,x.dock_number,"Pickup"],[x.additional_stop,null,x.stop_type],[x.additional_stop_2,null,x.stop_type_2],[x.destination,x.destination_dock_number,"Drop"]]
+ const route=[[x.origin,x.dock_number,"Pickup"],[x.additional_stop,null,x.stop_type],[x.additional_stop_2,null,x.stop_type_2],[x.additional_stop_3,null,x.stop_type_3],[x.additional_stop_4,null,x.stop_type_4],[x.destination,x.destination_dock_number,"Drop"]]
    .filter(([location])=>location);
  let b=document.createElement("div");b.setAttribute("role","button");b.tabIndex=0;
  b.className="card "+statusClass(x.order_status)+(x.urgent?" urgent":"")+(stacked?" visually-stacked":"");b.draggable=true;b.dataset.id=x.id;if(deadlines.length)b.classList.add("has-deadlines");
@@ -405,7 +413,7 @@ function syncBoardActionForm(row){
 }
 function changedTransferPayload(payload){
  if(!transferInfoBaseline)return payload;
- const fields={scheduled_date:'date',scheduled_time:'time',duration_minutes:'duration',driver:'driver',origin:'origin',destination:'destination',additional_stop:'additional_stop',additional_stop_2:'additional_stop_2',stop_type:'stop_type',stop_type_2:'stop_type_2',dock_number:'dock',destination_dock_number:'destinationDock',pallet_count:'pallet',packing_slip:'packing',job_number:'job',order_status:'status',urgent:'urgent'};
+ const fields={scheduled_date:'date',scheduled_time:'time',duration_minutes:'duration',driver:'driver',origin:'origin',destination:'destination',additional_stop:'additional_stop',additional_stop_2:'additional_stop_2',additional_stop_3:'additional_stop_3',additional_stop_4:'additional_stop_4',stop_type:'stop_type',stop_type_2:'stop_type_2',stop_type_3:'stop_type_3',stop_type_4:'stop_type_4',dock_number:'dock',destination_dock_number:'destinationDock',pallet_count:'pallet',packing_slip:'packing',job_number:'job',order_status:'status',urgent:'urgent'};
  const current=transferInfoValues();
  return Object.fromEntries(Object.entries(payload).filter(([key])=>!fields[key]||current[fields[key]]!==transferInfoBaseline[fields[key]]));
 }
@@ -510,7 +518,7 @@ async function loadBoardSchedule(){if(!window.TransfersAccess.can("view_board"))
   if(dt.error)msg("Could not load driver downtime: "+dt.error.message,"error");
   renderBoard();
 }
-async function loadData(){if(!window.TransfersAccess.can("view_board")){const r=await sb.rpc("get_transfer_board_options");items=[];driverSchedule=[];drivers=orderedUniq(["Planning",...(r.data?.drivers||[]).map(x=>x.name)]);locations=uniq((r.data?.locations||[]).map(x=>x.name));renderOptions();if(r.error)msg("Could not load form options: "+r.error.message,"error");return}if(!live){loadLocal();driverSchedule=[];renderOptions();renderBoard();return}const [tr,dr,lr,sc,dt]=await Promise.all([sb.from("transfers").select("*").order("scheduled_date").order("scheduled_time"),loadDriversWithFallback(),loadLocationsWithFallback(),sb.from("driver_schedules").select("driver_name,schedule_date,start_time,end_time").gte("schedule_date",add(E.boardDate.value,-1)).lte("schedule_date",E.boardDate.value),sb.from("driver_downtime").select("id,driver_name,schedule_date,start_minute,end_minute,notes").gte("schedule_date",add(E.boardDate.value,-1)).lte("schedule_date",E.boardDate.value)]);if(tr.error){msg("Transfers could not load: "+tr.error.message,"error");items=[]}else items=(tr.data||[]).map(normalize);drivers=orderedUniq(["Planning",...(dr.error?[]:(dr.data||[]).map(x=>x.name)),...items.map(x=>x.driver)]);locations=uniq([...(lr.error?["Sunnyvale 100","Sunnyvale 200"]:(lr.data||[]).map(x=>x.name)),...items.flatMap(x=>[x.origin,x.destination,x.additional_stop,x.additional_stop_2]),"Sunnyvale 100","Sunnyvale 200"]);driverSchedule=sc.error?[]:(sc.data||[]);driverDowntime=dt.error?[]:(dt.data||[]);if(dt.error)msg("Could not load driver downtime: "+dt.error.message,"error");if(dr.error||lr.error){const details=[dr.error?"Drivers: "+dr.error.message:"",lr.error?"Locations: "+lr.error.message:""].filter(Boolean).join(" · ");msg("Could not load driver/location lists. "+details,"error")}renderOptions();renderBoard()}
+async function loadData(){if(!window.TransfersAccess.can("view_board")){const r=await sb.rpc("get_transfer_board_options");items=[];driverSchedule=[];drivers=orderedUniq(["Planning",...(r.data?.drivers||[]).map(x=>x.name)]);locations=uniq((r.data?.locations||[]).map(x=>x.name));renderOptions();if(r.error)msg("Could not load form options: "+r.error.message,"error");return}if(!live){loadLocal();driverSchedule=[];renderOptions();renderBoard();return}const [tr,dr,lr,sc,dt]=await Promise.all([sb.from("transfers").select("*").order("scheduled_date").order("scheduled_time"),loadDriversWithFallback(),loadLocationsWithFallback(),sb.from("driver_schedules").select("driver_name,schedule_date,start_time,end_time").gte("schedule_date",add(E.boardDate.value,-1)).lte("schedule_date",E.boardDate.value),sb.from("driver_downtime").select("id,driver_name,schedule_date,start_minute,end_minute,notes").gte("schedule_date",add(E.boardDate.value,-1)).lte("schedule_date",E.boardDate.value)]);if(tr.error){msg("Transfers could not load: "+tr.error.message,"error");items=[]}else items=(tr.data||[]).map(normalize);drivers=orderedUniq(["Planning",...(dr.error?[]:(dr.data||[]).map(x=>x.name)),...items.map(x=>x.driver)]);locations=uniq([...(lr.error?["Sunnyvale 100","Sunnyvale 200"]:(lr.data||[]).map(x=>x.name)),...items.flatMap(x=>[x.origin,x.destination,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4]),"Sunnyvale 100","Sunnyvale 200"]);driverSchedule=sc.error?[]:(sc.data||[]);driverDowntime=dt.error?[]:(dt.data||[]);if(dt.error)msg("Could not load driver downtime: "+dt.error.message,"error");if(dr.error||lr.error){const details=[dr.error?"Drivers: "+dr.error.message:"",lr.error?"Locations: "+lr.error.message:""].filter(Boolean).join(" · ");msg("Could not load driver/location lists. "+details,"error")}renderOptions();renderBoard()}
 
 /* Apply live row changes locally; keep full loads for initial load/recovery. */
 let liveLaneTimer=null,liveFullRender=false;
@@ -550,7 +558,7 @@ function handleTransferRealtime(payload){
  let optionsChanged=false,full=false;
  if(next){
   if(!drivers.includes(next.driver)){drivers=orderedUniq([...drivers,next.driver]);optionsChanged=true;full=true}
-  if([next.origin,next.destination,next.additional_stop,next.additional_stop_2].some(x=>x&&!locations.includes(x))){locations=uniq([...locations,next.origin,next.destination,next.additional_stop,next.additional_stop_2]);optionsChanged=true}
+  if([next.origin,next.destination,next.additional_stop,next.additional_stop_2,next.additional_stop_3,next.additional_stop_4].some(x=>x&&!locations.includes(x))){locations=uniq([...locations,next.origin,next.destination,next.additional_stop,next.additional_stop_2,next.additional_stop_3,next.additional_stop_4]);optionsChanged=true}
   if(next.scheduled_date===E.boardDate.value&&![...E.grid.querySelectorAll(".lane")].some(l=>l.dataset.driver===next.driver))full=true;
  }
  if(optionsChanged)renderOptions();
@@ -610,7 +618,7 @@ async function refreshLiveOptions(){
  if(dr.error||lr.error)return;
  const nextDrivers=orderedUniq(["Planning",...(dr.data||[]).map(x=>x.name),...items.map(x=>x.driver)]);
  const changed=JSON.stringify(nextDrivers)!==JSON.stringify(drivers);
- drivers=nextDrivers;locations=uniq([...(lr.data||[]).map(x=>x.name),...items.flatMap(x=>[x.origin,x.destination,x.additional_stop,x.additional_stop_2]),"Sunnyvale 100","Sunnyvale 200"]);
+ drivers=nextDrivers;locations=uniq([...(lr.data||[]).map(x=>x.name),...items.flatMap(x=>[x.origin,x.destination,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4]),"Sunnyvale 100","Sunnyvale 200"]);
  renderOptions();queueLiveLanes([],true);
 }
 
@@ -666,25 +674,25 @@ function selectStatusEditor(row){
 }
 let additionalStopCount=0;
 function setAdditionalStop(count){
- additionalStopCount=Math.max(0,Math.min(2,Number(count)));
+ additionalStopCount=Math.max(0,Math.min(stopFields.length,Number(count)));
  requestAnimationFrame(matchAdditionalStopWidths);
  $("additionalStopRow").classList.toggle("hidden",!additionalStopCount);
- for(let index=1;index<=2;index++){
-  const suffix=index===1?"":"2",visible=index<=additionalStopCount;
-  $("additionalStopField"+suffix).classList.toggle("hidden",!visible);
-  if(!visible){$("additionalStop"+suffix).value="";$("stopType"+suffix).value="";}
- }
- for(const id of ["addPickup","addDrop"])$(id).disabled=additionalStopCount===2;
+ stopFields.forEach(({location,type,section},index)=>{
+  const visible=index<additionalStopCount;
+  section.classList.toggle("hidden",!visible);
+  if(!visible){location.value="";type.value="";}
+ });
+ for(const id of ["addPickup","addDrop"])$(id).disabled=additionalStopCount===stopFields.length;
 }
 function addTypedStop(type){
- if(additionalStopCount>=2)return;
+ const stop=stopFields[additionalStopCount];
+ if(!stop)return;
  setAdditionalStop(additionalStopCount+1);
- const suffix=additionalStopCount===1?"":"2";
- $("stopType"+suffix).value=type;
- $("additionalStop"+suffix).focus();
+ stop.type.value=type;
+ stop.location.focus();
 }
 function reset(){setAdditionalStop(false);window.EditGuard?.unpin('transfers');transferInfoBaseline=null;closeStatusEditor();E.form.reset();E.origin.value="";E.destination.value="";window.PackingSlip?.load(null);E.edit.value="";E.date.value=E.boardDate.value;E.time.value="08:00";E.duration.value="60";if(E.status)E.status.value="Planned";if(E.urgent)E.urgent.checked=false;E.formTitle.textContent="Build Transfer Load";E.save.textContent="Add Transfer";E.del.classList.add("hidden");E.cancel.classList.add("hidden");E.textDriver?.classList.add("hidden");E.statusHistory?.classList.add("hidden");window.closeStatusHistory?.();E.statusHistoryScreen?.classList.add("hidden");renderOptions();msg("");window.TransfersAccess.apply();publishEditorPresence()}
-function edit(id,discardChecked=false){if(!window.TransfersAccess.can("edit_load"))return;let x=items.find(i=>i.id===String(id));if(!x)return;if(!discardChecked){if(E.edit.value===String(id)&&E.slotStatusEditor.classList.contains("hidden"))return;if(!confirmEditorTransition())return;}closeStatusEditor();window.EditGuard?.unpin("transfers");window.EditGuard?.pin("transfers",x);E.edit.value=x.id;E.date.value=x.scheduled_date;E.time.value=x.scheduled_time;E.duration.value=String(x.duration_minutes);renderOptions();E.driver.value=x.driver;E.origin.value=x.origin;E.destination.value=x.destination;E.additionalStop.value=x.additional_stop||"";E.additionalStop2.value=x.additional_stop_2||"";setAdditionalStop(x.additional_stop_2?2:x.additional_stop?1:0);$("stopType").value=x.stop_type||"";$("stopType2").value=x.stop_type_2||"";E.dock.value=x.dock_number==null?"":String(x.dock_number);E.destinationDock.value=x.destination_dock_number==null?"":String(x.destination_dock_number);window.PackingSlip?window.PackingSlip.load(x.packing_slip,x.pallet_count):(E.pallet.value=x.pallet_count);E.job.value=x.job_number;E.status.value=x.order_status||"Planned";if(E.urgent)E.urgent.checked=Boolean(x.urgent);E.formTitle.replaceChildren(document.createTextNode("Transfer Info"),document.createTextNode(" Move #"+(x.move_number??"—")));E.save.textContent="Update";E.del.classList.remove("hidden");E.cancel.classList.remove("hidden");E.textDriver?.classList.remove("hidden");E.statusHistory?.classList.remove("hidden");transferInfoBaseline=transferInfoValues();createdByMessage(x);window.TransfersAccess.apply();publishEditorPresence()}
+function edit(id,discardChecked=false){if(!window.TransfersAccess.can("edit_load"))return;let x=items.find(i=>i.id===String(id));if(!x)return;if(!discardChecked){if(E.edit.value===String(id)&&E.slotStatusEditor.classList.contains("hidden"))return;if(!confirmEditorTransition())return;}closeStatusEditor();window.EditGuard?.unpin("transfers");window.EditGuard?.pin("transfers",x);E.edit.value=x.id;E.date.value=x.scheduled_date;E.time.value=x.scheduled_time;E.duration.value=String(x.duration_minutes);renderOptions();E.driver.value=x.driver;E.origin.value=x.origin;E.destination.value=x.destination;setAdditionalStop(stopFields.findLastIndex(({locationKey})=>x[locationKey])+1);for(const {location,type,locationKey,typeKey} of stopFields){location.value=x[locationKey]||"";type.value=x[typeKey]||"";}E.dock.value=x.dock_number==null?"":String(x.dock_number);E.destinationDock.value=x.destination_dock_number==null?"":String(x.destination_dock_number);window.PackingSlip?window.PackingSlip.load(x.packing_slip,x.pallet_count):(E.pallet.value=x.pallet_count);E.job.value=x.job_number;E.status.value=x.order_status||"Planned";if(E.urgent)E.urgent.checked=Boolean(x.urgent);E.formTitle.replaceChildren(document.createTextNode("Transfer Info"),document.createTextNode(" Move #"+(x.move_number??"—")));E.save.textContent="Update";E.del.classList.remove("hidden");E.cancel.classList.remove("hidden");E.textDriver?.classList.remove("hidden");E.statusHistory?.classList.remove("hidden");transferInfoBaseline=transferInfoValues();createdByMessage(x);window.TransfersAccess.apply();publishEditorPresence()}
 async function openTransferEditor(id,{reveal=false}={}){
   if(!window.TransfersAccess.can("view_board"))return;
   let x=items.find(i=>String(i.id)===String(id));
@@ -734,10 +742,9 @@ async function submit(ev){
     driver:window.TransfersAccess.role==="Vendor"?"Planning":E.driver.value,
     origin:E.origin.value,
     destination:E.destination.value,
-    additional_stop:E.additionalStop.value||null,
-    additional_stop_2:E.additionalStop2.value||null,
-    stop_type:$("stopType").value||null,
-    stop_type_2:$("stopType2").value||null,
+    ...Object.fromEntries(stopFields.flatMap(({location,type,locationKey,typeKey})=>[
+      [locationKey,location.value||null],[typeKey,type.value||null]
+    ])),
     dock_number:E.dock.value?Number(E.dock.value):null,
     destination_dock_number:E.destinationDock.value?Number(E.destinationDock.value):null,
     pallet_count:Number(E.pallet.value),
@@ -751,7 +758,7 @@ async function submit(ev){
   if(!p.scheduled_date||!p.scheduled_time||!p.duration_minutes||!p.driver||p.driver.startsWith("__")||!p.origin||p.origin.startsWith("__")||!p.destination||p.destination.startsWith("__")||Number.isNaN(p.pallet_count)){
     msg("Complete all fields.","error");return
   }
-  const intermediate=[[p.additional_stop,p.stop_type],[p.additional_stop_2,p.stop_type_2]];
+  const intermediate=stopFields.map(({locationKey,typeKey})=>[p[locationKey],p[typeKey]]);
   if(intermediate.some(([location,type])=>type&&!location)){
     msg("Choose a location for every added pickup or drop.","error");return
   }
@@ -762,7 +769,7 @@ async function submit(ev){
   if(scheduledMinutes<240||scheduledMinutes>1200){
     msg("Scheduled time must be between 4:00 AM and 8:00 PM.","error");return
   }
-  if(p.origin.toLowerCase()===p.destination.toLowerCase()&&![p.additional_stop,p.additional_stop_2].some(stop=>String(stop||"").trim()&&!String(stop).startsWith("__"))){
+  if(p.origin.toLowerCase()===p.destination.toLowerCase()&&!intermediate.some(([stop])=>String(stop||"").trim()&&!String(stop).startsWith("__"))){
     msg("Origination and destination must be different.","error");return
   }
 
@@ -793,10 +800,9 @@ async function submit(ev){
         driver:p.driver,
         origin:p.origin,
         destination:p.destination,
-        additional_stop:p.additional_stop,
-        additional_stop_2:p.additional_stop_2,
-        stop_type:p.stop_type,
-        stop_type_2:p.stop_type_2,
+        ...Object.fromEntries(stopFields.flatMap(({locationKey,typeKey})=>[
+          [locationKey,p[locationKey]],[typeKey,p[typeKey]]
+        ])),
         dock_number:p.dock_number,
         destination_dock_number:p.destination_dock_number,
         pallet_count:p.pallet_count,
@@ -883,8 +889,12 @@ function transferInfoValues(){
     destination:E.destination?.value||"",
     additional_stop:E.additionalStop?.value||"",
     additional_stop_2:E.additionalStop2?.value||"",
+    additional_stop_3:$("additionalStop3")?.value||"",
+    additional_stop_4:$("additionalStop4")?.value||"",
     stop_type:$("stopType")?.value||"",
     stop_type_2:$("stopType2")?.value||"",
+    stop_type_3:$("stopType3")?.value||"",
+    stop_type_4:$("stopType4")?.value||"",
     dock:E.dock?.value||"",
     destinationDock:E.destinationDock?.value||"",
     pallet:E.pallet?.value||"",
@@ -925,14 +935,16 @@ E.slotStatusNotes?.addEventListener("keydown",async e=>{if(e.key!=="Enter"||e.sh
 document.getElementById("vendorSignout")?.addEventListener("click",()=>sb.auth.signOut());
 $("addPickup").onclick=()=>addTypedStop("Pickup");
 $("addDrop").onclick=()=>addTypedStop("Drop");
-$("removeStop").onclick=()=>{
- if(additionalStopCount===2){
-  E.additionalStop.value=E.additionalStop2.value;
-  $("stopType").value=$("stopType2").value;
- }
- setAdditionalStop(additionalStopCount-1);
-};
-$("removeStop2").onclick=()=>setAdditionalStop(1);E.additionalStop.onchange=()=>managedChange("location",E.additionalStop);E.additionalStop2.onchange=()=>managedChange("location",E.additionalStop2);
+stopFields.forEach(({location,remove},index)=>{
+ location.onchange=()=>managedChange("location",location);
+ remove.onclick=()=>{
+  for(let i=index;i<additionalStopCount-1;i++){
+   stopFields[i].location.value=stopFields[i+1].location.value;
+   stopFields[i].type.value=stopFields[i+1].type.value;
+  }
+  setAdditionalStop(additionalStopCount-1);
+ };
+});
 E.form.onsubmit=submit;E.del.onclick=remove;E.slotStatusSave.onclick=saveStatusNotes;E.slotStatusCancel.onclick=()=>{closeStatusEditor();publishEditorPresence()};E.slotStatusClose.onclick=()=>{closeStatusEditor();publishEditorPresence()};E.cancel.onclick=reset;E.driver.onchange=()=>managedChange("driver",E.driver);E.origin.onchange=()=>managedChange("location",E.origin);E.destination.onchange=()=>managedChange("location",E.destination);E.optionForm.onsubmit=addOption;E.optionClose.onclick=closeOption;E.optionCancel.onclick=closeOption;E.optionModal.addEventListener("click",e=>{if(e.target===E.optionModal)closeOption()});
 E.title.addEventListener("click",()=>{
  try{if(typeof E.boardDate.showPicker==="function"){E.boardDate.showPicker();return}}catch(_err){}
