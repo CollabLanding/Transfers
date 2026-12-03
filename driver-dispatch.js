@@ -174,6 +174,7 @@
     schedule.querySelectorAll("button").forEach(node=>{node.disabled=value});
     send.disabled=value;
     cancel.disabled=value;
+    get("driverRefresh").disabled=value;
   }
 
   const previewSlot=get("driverPreviewSlot");
@@ -258,12 +259,13 @@
   async function updateStatus(job,status){
     if(preview||busy)return;
     setBusy(true);
-    const result=await sb.rpc("update_my_driver_dispatch",{
-      p_id:job.id,p_status:status,p_expected_status:job.status,p_message:null
-    });
-    feedback.textContent=result.error?.message||"Move #"+(job.move_number??"—")+" updated to "+status+".";
-    await refresh();
-    setBusy(false);
+    try{
+      const result=await sb.rpc("update_my_driver_dispatch",{
+        p_id:job.id,p_status:status,p_expected_status:job.status,p_message:null
+      });
+      feedback.textContent=result.error?.message||"Move #"+(job.move_number??"—")+" updated to "+status+".";
+      await refresh();
+    }finally{setBusy(false)}
   }
 
   async function departLeg(job,completed,destination){
