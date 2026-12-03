@@ -11,12 +11,18 @@
   const name=$(id)?.value?.trim()||"";
   return name.startsWith("__")?"":name;
  };
- const stopLocation=stop=>routeLocation(routeFields[stop]);
  const route=()=>routeFields.map(routeLocation).filter(Boolean).join(" → ");
  function legForStop(stop){
-  const from=stopLocation(stop);
-  const to=routeFields.slice(stop+1).map(routeLocation).find(Boolean)||"";
-  return {from,to};
+  const types=["Pickup",$("stopType")?.value||"",$("stopType2")?.value||"","Drop"];
+  const points=routeFields.map((id,index)=>({name:routeLocation(id),type:types[index],index})).filter(point=>point.name);
+  const index=points.findIndex(point=>point.index===stop);
+  if(index<0)return {from:"",to:""};
+  const current=points[index],next=points[index+1];
+  if(!points.every(point=>point.type))return {from:current.name,to:next?.name||""};
+  if(!next||(current.type==="Drop"&&next.type==="Pickup"))return {from:"",to:""};
+  const from=points.slice(0,index+1).findLast(point=>point.type==="Pickup");
+  const to=points.slice(index+1).find(point=>point.type==="Drop");
+  return {from:from?.name||"",to:to?.name||""};
  }
  function updateButton(){const n=saved?.length?total(saved):legacy;$("pallet").value=String(n);$("packingTotal").textContent=n+" pallets"}
  window.PackingSlip={load(lines,count=0){saved=Array.isArray(lines)&&lines.length?copy(lines):null;legacy=Number(count)||0;updateButton()},value:()=>saved?copy(saved):null};
@@ -312,8 +318,8 @@
   list.replaceChildren();
   for(let stop=0;stop<=2;stop++){
    const existing=saved?.filter(line=>(line.stop||0)===stop)||[];
-   if(stop&&!stopLocation(stop)&&!existing.length)continue;
    const leg=legForStop(stop);
+   if(stop&&!existing.length&&(!leg.from||!leg.to))continue;
    const section=document.createElement("section");section.className="packing-stop";section.dataset.stop=String(stop);
    const head=document.createElement("div");head.className="packing-line-head";
    if(leg.from&&leg.to){
