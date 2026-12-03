@@ -112,14 +112,14 @@
       heading.append(element("h2","Move #"+(job.move_number??"—")+" · "+timeLabel(job.time)),
         element("span",job.status,"job-status"));
       const route=[
-        [job.origin,job.origin_dock],[job.stop1],[job.stop2],[job.destination,job.destination_dock]
+        [job.origin,job.origin_dock],[job.stop1],[job.stop2],[job.stop3],[job.stop4],[job.destination,job.destination_dock]
       ].filter(([location])=>location).map(([location,dock])=>dock?location+" dock "+dock:location);
       card.append(heading,element("p",route.join(" → "),"route"),
         element("p",job.pallets+" pallets","detail"));
       if(job.urgent)card.append(element("p","Urgent","urgent"));
       if(job.notes)card.append(element("p",job.notes,"notes"));
 
-      const stops=[[job.stop1,job.stop_type],[job.stop2,job.stop_type_2]]
+      const stops=[[job.stop1,job.stop_type],[job.stop2,job.stop_type_2],[job.stop3,job.stop_type_3],[job.stop4,job.stop_type_4]]
         .filter(([location])=>location?.trim());
       const completed=job.status==="Delivered"?stops.length:Number(job.stops_delivered||0);
       if(stops.length){
@@ -173,7 +173,7 @@
     const date=boardDate.format(new Date());
     const [jobs,statuses]=await Promise.all([
       sb.from("transfers")
-        .select("id,move_number,time:scheduled_time,status:order_status,origin,origin_dock:dock_number,stop1:additional_stop,stop2:additional_stop_2,stop_type,stop_type_2,destination,destination_dock:destination_dock_number,pallets:pallet_count,notes:job_number,urgent,stops_delivered:driver_stops_delivered,revision:edit_revision")
+        .select("id,move_number,time:scheduled_time,status:order_status,origin,origin_dock:dock_number,stop1:additional_stop,stop2:additional_stop_2,stop3:additional_stop_3,stop4:additional_stop_4,stop_type,stop_type_2,stop_type_3,stop_type_4,destination,destination_dock:destination_dock_number,pallets:pallet_count,notes:job_number,urgent,stops_delivered:driver_stops_delivered,revision:edit_revision")
         .eq("driver",slot).eq("scheduled_date",date).order("scheduled_time").order("move_number").order("id"),
       sb.from("transfer_slot_statuses")
         .select("start_minutes,end_minutes,status,custom_title,notes")
