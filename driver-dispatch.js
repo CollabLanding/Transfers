@@ -123,6 +123,9 @@
         .filter(([location])=>location?.trim());
       const completed=job.status==="Delivered"?stops.length:Number(job.stops_delivered||0);
       if(stops.length){
+        const inTransitThisLeg=job.status==="In Transit"&&job.eta_leg_index===completed;
+        const canDepart=["Planned","Waiting","Loading","Loaded","In Transit"].includes(job.status)
+          ||(job.status==="On Site"&&completed>0&&job.eta_leg_index!==completed);
         const progress=element("ol","","delivery-stops");
         progress.setAttribute("aria-label","Delivery stops");
         for(const [index,[stop,type]] of [...stops,[job.destination,"Drop"]].entries()){
@@ -131,10 +134,14 @@
           const pickup=type==="Pickup";
           const label=final?"Final drop":type||"Stop "+(index+1);
           row.append(element("span",label+" · "+stop));
+          if(!done&&index===completed){
+            if(inTransitThisLeg)row.append(element("span","In Transit","detail"));
+            else if(canDepart)row.append(button("In Transit",()=>departLeg(job,completed,stop),"primary"));
+          }
           if(done)row.append(element("span",pickup?"Picked up":"Delivered","stop-done"));
           else if(!final&&index===completed&&stages.includes(job.status)){
             row.append(button(pickup?"Mark picked up":"Mark delivered",()=>deliverStop(job,index+1,stop,pickup),"primary"));
-          }else row.append(element("span","Pending","detail"));
+          }else if(final||index!==completed)row.append(element("span","Pending","detail"));
           progress.append(row);
         }
         card.append(progress);
@@ -143,6 +150,7 @@
       const actions=element("div","","actions");
       const current=stages.indexOf(job.status);
       for(const [label,status] of driverStatuses){
+        if(status==="In Transit"&&stops.length)continue;
         if(status==="Delivered"&&completed<stops.length)continue;
         if(current>=0&&stages.indexOf(status)>current){
           actions.append(button(status==="Delivered"&&stops.length?"Deliver final stop":label,()=>updateStatus(job,status),"primary"));
@@ -173,7 +181,7 @@
     const date=boardDate.format(new Date());
     const [jobs,statuses]=await Promise.all([
       sb.from("transfers")
-        .select("id,move_number,time:scheduled_time,status:order_status,origin,origin_dock:dock_number,stop1:additional_stop,stop2:additional_stop_2,stop3:additional_stop_3,stop4:additional_stop_4,stop_type,stop_type_2,stop_type_3,stop_type_4,destination,destination_dock:destination_dock_number,pallets:pallet_count,notes:job_number,urgent,stops_delivered:driver_stops_delivered,revision:edit_revision")
+        .select("id,move_number,time:scheduled_time,status:order_status,origin,origin_dock:dock_number,stop1:additional_stop,stop2:additional_stop_2,stop3:additional_stop_3,stop4:additional_stop_4,stop_type,stop_type_2,stop_type_3,stop_type_4,destination,destination_dock:destination_dock_number,pallets:pallet_count,notes:job_number,urgent,stops_delivered:driver_stops_delivered,revision:edit_revision,eta_leg_index")
         .eq("driver",slot).eq("scheduled_date",date).order("scheduled_time").order("move_number").order("id"),
       sb.from("transfer_slot_statuses")
         .select("start_minutes,end_minutes,status,custom_title,notes")
@@ -251,6 +259,18 @@
     feedback.textContent=result.error?.message||"Move #"+(job.move_number??"—")+" updated to "+status+".";
     await refresh();
     setBusy(false);
+  }
+
+  async function departLeg(job,completed,destination){
+    if(preview||busy)return;
+    setBusy(true);
+    try{
+      const result=await sb.rpc("depart_my_driver_leg",{
+        p_id:job.id,p_completed:completed,p_expected_status:job.status,p_expected_revision:job.revision
+      });
+      feedback.textContent=result.error?.message||"In Transit to "+destination+".";
+      await refresh();
+    }finally{setBusy(false)}
   }
 
   async function deliverStop(job,stop,location,pickup){
