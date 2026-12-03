@@ -90,6 +90,15 @@ textarea { display: block; margin-top: .25rem; width: 100%; resize: vertical; }
 #driverPreview p { color: #b4c5d4; }
 html[data-driver-preview] .actions button:disabled { cursor: default; }
 
+.driver-header { display: grid; gap: .5rem; }
+.driver-title-row, .driver-header-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.driver-header-meta { flex-wrap: wrap; }
+#driverRefresh { display: grid; place-items: center; flex: 0 0 44px; width: 44px; padding: 0; }
 .driver-header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .45rem; margin-inline-start: auto; }
 .delivery-stops, #driverMessageHistory { display: grid; gap: .5rem; margin: .8rem 0; padding: 0; list-style: none; }
 .delivery-stops li {
