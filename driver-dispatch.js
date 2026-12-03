@@ -124,6 +124,9 @@
       const completed=job.status==="Delivered"?stops.length:Number(job.stops_delivered||0);
       if(stops.length){
         const inTransitThisLeg=job.status==="In Transit"&&job.eta_leg_index===completed;
+        const onSiteThisLeg=job.status==="On Site"&&(job.eta_leg_index===completed||completed===0);
+        const canArrive=inTransitThisLeg||["Planned","Waiting","Loading","Loaded"].includes(job.status)
+          ||(job.status==="In Transit"&&completed===0);
         const canDepart=["Planned","Waiting","Loading","Loaded","In Transit"].includes(job.status)
           ||(job.status==="On Site"&&completed>0&&job.eta_leg_index!==completed);
         const progress=element("ol","","delivery-stops");
@@ -136,12 +139,14 @@
           row.append(element("span",label+" · "+stop));
           if(!done&&index===completed){
             if(inTransitThisLeg)row.append(element("span","In Transit","detail"));
+            else if(onSiteThisLeg)row.append(element("span","On Site","detail"));
             else if(canDepart)row.append(button("In Transit",()=>departLeg(job,completed,stop),"primary"));
+            if(canArrive)row.append(button("On Site",()=>updateStatus(job,"On Site"),"primary"));
           }
           if(done)row.append(element("span",pickup?"Picked up":"Delivered","stop-done"));
           else if(!final&&index===completed&&stages.includes(job.status)){
             row.append(button(pickup?"Mark picked up":"Mark delivered",()=>deliverStop(job,index+1,stop,pickup),"primary"));
-          }else if(final||index!==completed)row.append(element("span","Pending","detail"));
+          }else if(index!==completed)row.append(element("span","Pending","detail"));
           progress.append(row);
         }
         card.append(progress);
@@ -150,7 +155,7 @@
       const actions=element("div","","actions");
       const current=stages.indexOf(job.status);
       for(const [label,status] of driverStatuses){
-        if(status==="In Transit"&&stops.length)continue;
+        if(stops.length&&(status==="In Transit"||status==="On Site"))continue;
         if(status==="Delivered"&&completed<stops.length)continue;
         if(current>=0&&stages.indexOf(status)>current){
           actions.append(button(status==="Delivered"&&stops.length?"Deliver final stop":label,()=>updateStatus(job,status),"primary"));
