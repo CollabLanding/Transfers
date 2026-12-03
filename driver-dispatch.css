@@ -90,7 +90,7 @@ textarea { display: block; margin-top: .25rem; width: 100%; resize: vertical; }
 #driverPreview p { color: #b4c5d4; }
 html[data-driver-preview] .actions button:disabled { cursor: default; }
 
-.driver-header-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.driver-header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .45rem; margin-inline-start: auto; }
 .delivery-stops, #driverMessageHistory { display: grid; gap: .5rem; margin: .8rem 0; padding: 0; list-style: none; }
 .delivery-stops li {
   display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; justify-content: space-between;
