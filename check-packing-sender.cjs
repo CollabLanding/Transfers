@@ -1,22 +1,42 @@
-const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
 const source=fs.readFileSync(__dirname+'/packing-slip.js','utf8');
-const values={origin:'Origin warehouse',additionalStop:'Stop one',additionalStop2:'Stop two',destination:'Destination',date:'2026-11-17',job:'Order'};
-const c=vm.createContext({$:id=>({value:values[id]}),esc:String,stopLocation:stop=>values[['origin','additionalStop','additionalStop2'][stop]],locationAddresses:[{name:'Origin warehouse',address:'100 Origin St',city:'Dallas',state:'TX'}],readBol:()=>({})});
+const values={origin:'Sunnyvale 100',additionalStop:'BestPress',additionalStop2:'Brodnax 875',destination:'Sunnyvale 100',date:'2026-12-03',job:'658'};
+const locationAddresses=[
+ {name:'Sunnyvale 100',address:'100 Planters Rd',city:'Sunnyvale',state:'TX'},
+ {name:'BestPress',address:'4201 Airborn Drive',city:'Addison',state:'TX 75001'},
+ {name:'Brodnax 875',address:'875 Regal Row',city:'Dallas',state:'TX'}
+];
+const c=vm.createContext({$:id=>({value:values[id]}),esc:String,locationAddresses,readBol:()=>({})});
+vm.runInContext(source.slice(source.indexOf(' const routeFields'),source.indexOf(' function updateButton')),c);
 vm.runInContext(source.slice(source.indexOf(' function printBolHeader'),source.indexOf(' function valueInput')),c);
 vm.runInContext(source.slice(source.indexOf(' function populateAddresses'),source.indexOf(' $("openPackingSlip").onclick')),c);
-for(let stop=0;stop<3;stop++){
- c.stop=stop;const html=vm.runInContext("printBolHeader(stop,'route')",c);
- assert(html.includes('<strong>From:</strong><span class="bol-field">Origin warehouse</span>'));
- assert(!html.includes('Stop one'));assert(!html.includes('Stop two'));
- const fields=[{textContent:'Stop two'},{textContent:'Old stop street'},{textContent:'Old stop city'}];
- const recipient=[{textContent:'Destination'},{textContent:'Custom destination street'},{textContent:'Custom destination city'}];
- const block=fields=>({children:fields.map(field=>({querySelector:()=>field}))});
- const blocks=[block(recipient),block(fields)],at={textContent:'Stop two'};
- c.section={dataset:{},querySelectorAll:()=>blocks,querySelector:()=>at};
- vm.runInContext('populateAddresses(section,stop)',c);
- assert.equal(fields[0].textContent,'Origin warehouse');assert.equal(fields[1].textContent,'100 Origin St');assert.equal(fields[2].textContent,'Dallas, TX');assert.equal(at.textContent,'Origin warehouse');
- assert.equal(recipient[1].textContent,'Custom destination street');
- // Reopening a correctly addressed slip retains its existing address edits.
- fields[1].textContent='Edited origin street';vm.runInContext('populateAddresses(section,stop)',c);assert.equal(fields[1].textContent,'Edited origin street');
+const addressBlock=names=>{
+ const fields=names.map(textContent=>({textContent}));
+ return {fields,children:fields.map(field=>({querySelector:()=>field}))};
+};
+for(const [stop,from,to] of [[0,0,1],[1,1,2],[2,2,0]]){
+ c.stop=stop;
+ const sender=locationAddresses[from],recipient=locationAddresses[to];
+ const header=vm.runInContext('printBolHeader(legForStop(stop),route())',c);
+ assert(header.includes('<strong>From:</strong><span class="bol-field">'+sender.name+'</span>'));
+ assert(header.includes('<strong>Consigned to:</strong><span class="bol-field">'+recipient.name+'</span>'));
+ assert(header.includes('Sunnyvale 100 → BestPress → Brodnax 875 → Sunnyvale 100'));
+ const fromBlock=addressBlock(['Old sender','Old street','Old city']);
+ const toBlock=addressBlock(['Old recipient','Old street','Old city']);
+ const at={textContent:'Old sender'};
+ c.section={dataset:{},querySelectorAll:()=>[toBlock,fromBlock],querySelector:()=>at};
+ vm.runInContext('populateAddresses(section,legForStop(stop))',c);
+ assert.deepEqual(fromBlock.fields.map(f=>f.textContent),[sender.name,sender.address,sender.city+', '+sender.state]);
+ assert.deepEqual(toBlock.fields.map(f=>f.textContent),[recipient.name,recipient.address,recipient.city+', '+recipient.state]);
+ assert.equal(at.textContent,sender.name);
+ fromBlock.fields[1].textContent='Edited street for the same sender';
+ toBlock.fields[1].textContent='Edited street for the same recipient';
+ vm.runInContext('populateAddresses(section,legForStop(stop))',c);
+ assert.equal(fromBlock.fields[1].textContent,'Edited street for the same sender');
+ assert.equal(toBlock.fields[1].textContent,'Edited street for the same recipient');
 }
-console.log('PASS: all stop slips use Load Origin; saved stop senders/addresses corrected; destination and existing origin edits preserved.');
+values.additionalStop='__add_location__';
+assert.equal(vm.runInContext('legForStop(0).to',c),'Brodnax 875');
+values.additionalStop2='';
+assert.equal(vm.runInContext('legForStop(0).to',c),'Sunnyvale 100');
+console.log('PASS: Move #658 route legs, saved address corrections, manual street edits, and direct loads.');

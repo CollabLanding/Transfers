@@ -6,9 +6,18 @@
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const total=lines=>lines.reduce((sum,line)=>sum+Number(line.pallets||0),0);
  const partNotes=lines=>lines.flatMap(line=>(line.parts||[]).map(part=>part.un||part.number)).filter(Boolean).join(" | ");
- const stopLocation=stop=>$(["origin","additionalStop","additionalStop2"][stop])?.value||"";
- const stopTitle=stop=>(stop?"Additional Stop "+stop:"Load Origin")+(stopLocation(stop)?" — "+stopLocation(stop):"");
- const route=()=>["origin","additionalStop","additionalStop2","destination"].map(id=>$(id)?.value).filter(x=>x&&!x.startsWith("__")).join(" → ");
+ const routeFields=["origin","additionalStop","additionalStop2","destination"];
+ const routeLocation=id=>{
+  const name=$(id)?.value?.trim()||"";
+  return name.startsWith("__")?"":name;
+ };
+ const stopLocation=stop=>routeLocation(routeFields[stop]);
+ const route=()=>routeFields.map(routeLocation).filter(Boolean).join(" → ");
+ function legForStop(stop){
+  const from=stopLocation(stop);
+  const to=routeFields.slice(stop+1).map(routeLocation).find(Boolean)||"";
+  return {from,to};
+ }
  function updateButton(){const n=saved?.length?total(saved):legacy;$("pallet").value=String(n);$("packingTotal").textContent=n+" pallets"}
  window.PackingSlip={load(lines,count=0){saved=Array.isArray(lines)&&lines.length?copy(lines):null;legacy=Number(count)||0;updateButton()},value:()=>saved?copy(saved):null};
  const printFooter="<footer class=\"packing-slip-footer\">\n <div class=\"packing-declared\"><div>Note: Where the rate is dependent on value, shippers are required to state specifically in writing the agreed or declared value of the property. The agreed or declared value of the property is hereby specifically stated by the shipper to be not exceeding: $ <span class=\"packing-blank packing-value\"></span></div><div>Per: <span class=\"packing-blank\"></span></div></div>\n <div class=\"packing-signatures\">\n  <div><div class=\"packing-sign-row\"><span>SHIPPER:</span><span class=\"packing-blank\"></span></div><div class=\"packing-sign-row\"><span>PER:</span><span class=\"packing-blank\"></span></div><div class=\"packing-sign-row\"><span>EMERGENCY RESPONSE TELEPHONE NUMBER:</span><span class=\"packing-blank\"></span></div></div>\n  <div><div class=\"packing-sign-row\"><span>CARRIER:</span><span class=\"packing-blank\"></span></div><div class=\"packing-sign-row\"><span>PER:</span><span class=\"packing-blank\"></span></div><div class=\"packing-sign-row\"><span>DATE:</span><span class=\"packing-blank\"></span></div></div>\n </div>\n <div class=\"packing-hazmat\">* Mark with “X” to designate Hazardous Material as defined in Title 49 of the Code of Federal Regulations. Monitored at all times the Hazardous Material is in transportation including storage incidental to transportation (1 72 604).</div>\n</footer>";
@@ -20,8 +29,7 @@
  }
 
 
- function printBolHeader(stop,route){
-  const from=$("origin")?.value||"",to=$("destination")?.value||"";
+ function printBolHeader({from,to},route){
   return '<header class="bol-header"><div class="bol-title">STRAIGHT BILL OF LADING – ORIGINAL – NOT NEGOTIABLE</div><div class="bol-received"><span>RECEIVED, subject to the classifications and tariffs in effect on the date of issue of this Original Bill of Lading.</span><strong>DATE:</strong><span class="bol-field bol-date">'+esc($("date").value)+'</span></div><div class="bol-carrier"><strong>AT:</strong><span class="bol-field">'+esc(from)+'</span><strong>Name of Carrier:</strong><span class="bol-field"></span></div><p class="bol-contract">The property described below, in apparent good order, except as noted (contents and condition of contents of packages unknown), marked, consigned, and destined as indicated below, which said carrier (the word carrier being understood throughout this contract as meaning any person or corporation in possession of the property under the contract) agrees to carry to its usual place of delivery at said destination, if on its route, otherwise to deliver to another carrier on the route to said destination. It is mutually agreed, as to each carrier of all or any of said property over all or any portion of said route to destination, and as to each party at any time interested in all or any of said property, that every service to be performed hereunder shall be subject to all the terms and conditions of the Uniform Domestic Straight Bill of Lading set forth (1) in the Uniform Freight Classification in effect on the date hereof, if this is a rail, or a rail-water shipment, or (2) in the applicable motor carrier classification or tariff if this is a motor carrier shipment. Shipper hereby certifies that he is familiar with all the terms and conditions of the said bill of lading, including those on the back thereof, set forth in the classification or tariff which governs the transportation of this shipment, and the said terms and conditions are hereby agreed to by the shipper and accepted for himself and his assigns.</p><div class="bol-addresses"><div class="bol-address"><div><strong>Consigned to:</strong><span class="bol-field">'+esc(to)+'</span></div><div><span>Street</span><span class="bol-field"></span></div><div><span>Destination</span><span class="bol-field"></span></div></div><div class="bol-address"><div><strong>From:</strong><span class="bol-field">'+esc(from)+'</span></div><div><span>Street</span><span class="bol-field"></span></div><div><span>Origin</span><span class="bol-field"></span></div></div></div><div class="bol-reference-row"><strong>Shippers Number:</strong><span class="bol-field"></span><strong>Customer Order #:</strong><span class="bol-field"></span><strong>ATC Booking #:</strong><span class="bol-field"></span></div><div class="bol-instructions"><strong>Special Instructions:</strong><span class="bol-field">'+esc($("job").value)+'</span></div><div class="bol-route"><strong>Route via:</strong><span class="bol-field">'+esc(route)+'</span></div></header>';
  }
 
@@ -270,25 +278,21 @@
   head.append(toggle);section.insertBefore(panel,section.querySelector(".bol-paper"));
  }
 
- function populateAddresses(section,stop){
-  const names=[$("destination")?.value||"",$("origin")?.value||""];
-  // Saved stop BOLs may still contain the old stop-specific sender. Correct
-  // the sender after restoring saved fields, without changing other BOL edits.
-  const sender=section.querySelectorAll(".bol-address")[1];
-  if(sender){
-   const field=sender.children[0].querySelector(".bol-field");
-   if(field.textContent.trim().toLowerCase()!==String(names[1]).trim().toLowerCase()){
-    sender.children[1].querySelector(".bol-field").textContent="";
-    sender.children[2].querySelector(".bol-field").textContent="";
+ function populateAddresses(section,{from,to}){
+  const key=name=>String(name||"").trim().toLowerCase();
+  const at=section.querySelector(".bol-carrier .bol-field");
+  if(at&&from)at.textContent=from;
+  section.querySelectorAll(".bol-address").forEach((block,index)=>{
+   const name=index===0?to:from;
+   if(!name)return;
+   const [heading,street,city]=[...block.children].map(row=>row.querySelector(".bol-field"));
+   if(key(heading.textContent)!==key(name)){
+    street.textContent="";
+    city.textContent="";
    }
-   field.textContent=names[1];
-  }
-  const at=section.querySelector(".bol-carrier .bol-field");if(at)at.textContent=names[1];
-  section.querySelectorAll(".bol-address").forEach((block,i)=>{
-   const name=String(names[i]).trim().toLowerCase();
-   const location=locationAddresses.find(row=>String(row.name).trim().toLowerCase()===name);
+   heading.textContent=name;
+   const location=locationAddresses.find(row=>key(row.name)===key(name));
    if(!location)return;
-   const street=block.children[1].querySelector(".bol-field"),city=block.children[2].querySelector(".bol-field");
    if(!street.textContent.trim())street.textContent=location.address||"";
    if(!city.textContent.trim())city.textContent=[location.city,location.state].filter(Boolean).join(", ");
   });
@@ -309,17 +313,21 @@
   for(let stop=0;stop<=2;stop++){
    const existing=saved?.filter(line=>(line.stop||0)===stop)||[];
    if(stop&&!stopLocation(stop)&&!existing.length)continue;
+   const leg=legForStop(stop);
    const section=document.createElement("section");section.className="packing-stop";section.dataset.stop=String(stop);
    const head=document.createElement("div");head.className="packing-line-head";
+   if(leg.from&&leg.to){
+    const title=document.createElement("h3");title.textContent=leg.from+" → "+leg.to;head.append(title);
+   }
    const print=document.createElement("button");print.type="button";print.textContent="Print / Save PDF";print.onclick=()=>printSlip(stop);
 
    const paper=document.createElement("div");paper.className="bol-paper";
-   paper.innerHTML=printBolHeader(stop,route())+printFreightLines([])+printFooter;
+   paper.innerHTML=printBolHeader(leg,route())+printFreightLines([])+printFooter;
    const table=paper.querySelector(".packing-freight-table");table.querySelector("tbody").remove();
    table.querySelector("tfoot td").className="bol-total";
    section.append(head,paper);list.append(section);
    const form=existing.find(line=>line.bol)?.bol;
-   section.dataset.hasBol=String(Boolean(form));prepareFields(section,form);populateAddresses(section,stop);
+   section.dataset.hasBol=String(Boolean(form));prepareFields(section,form);populateAddresses(section,leg);
    const content=existing.filter(line=>line.parts?.length);
    for(const line of content)addLine(line,table);
    while(table.querySelectorAll(".packing-line").length<14)addLine({},table);
