@@ -83,6 +83,8 @@
         destination:source.destination,
         additional_stop:source.additional_stop||null,
         additional_stop_2:source.additional_stop_2||null,
+        stop_type:source.stop_type||null,
+        stop_type_2:source.stop_type_2||null,
         dock_number:source.dock_number??null,
         destination_dock_number:source.destination_dock_number??null,
         pallet_count:source.pallet_count,

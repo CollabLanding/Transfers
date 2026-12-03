@@ -132,6 +132,8 @@
           destination:row.destination,
         additional_stop:row.additional_stop||null,
         additional_stop_2:row.additional_stop_2||null,
+        stop_type:row.stop_type||null,
+        stop_type_2:row.stop_type_2||null,
           dock_number:row.dock_number??null,
           destination_dock_number:row.destination_dock_number??null,
           pallet_count:Number(row.pallet_count||0),

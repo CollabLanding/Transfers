@@ -119,18 +119,21 @@
       if(job.urgent)card.append(element("p","Urgent","urgent"));
       if(job.notes)card.append(element("p",job.notes,"notes"));
 
-      const stops=[job.stop1,job.stop2].map(stop=>stop?.trim()).filter(Boolean);
+      const stops=[[job.stop1,job.stop_type],[job.stop2,job.stop_type_2]]
+        .filter(([location])=>location?.trim());
       const completed=job.status==="Delivered"?stops.length:Number(job.stops_delivered||0);
       if(stops.length){
         const progress=element("ol","","delivery-stops");
         progress.setAttribute("aria-label","Delivery stops");
-        for(const [index,stop] of [...stops,job.destination].entries()){
+        for(const [index,[stop,type]] of [...stops,[job.destination,"Drop"]].entries()){
           const final=index===stops.length,done=final?job.status==="Delivered":index<completed;
           const row=element("li","");
-          row.append(element("span",(final?"Final · ":"Stop "+(index+1)+" · ")+stop));
-          if(done)row.append(element("span","Delivered","stop-done"));
+          const pickup=type==="Pickup";
+          const label=final?"Final drop":type||"Stop "+(index+1);
+          row.append(element("span",label+" · "+stop));
+          if(done)row.append(element("span",pickup?"Picked up":"Delivered","stop-done"));
           else if(!final&&index===completed&&stages.includes(job.status)){
-            row.append(button("Mark delivered",()=>deliverStop(job,index+1,stop),"primary"));
+            row.append(button(pickup?"Mark picked up":"Mark delivered",()=>deliverStop(job,index+1,stop,pickup),"primary"));
           }else row.append(element("span","Pending","detail"));
           progress.append(row);
         }
@@ -170,7 +173,7 @@
     const date=boardDate.format(new Date());
     const [jobs,statuses]=await Promise.all([
       sb.from("transfers")
-        .select("id,move_number,time:scheduled_time,status:order_status,origin,origin_dock:dock_number,stop1:additional_stop,stop2:additional_stop_2,destination,destination_dock:destination_dock_number,pallets:pallet_count,notes:job_number,urgent,stops_delivered:driver_stops_delivered,revision:edit_revision")
+        .select("id,move_number,time:scheduled_time,status:order_status,origin,origin_dock:dock_number,stop1:additional_stop,stop2:additional_stop_2,stop_type,stop_type_2,destination,destination_dock:destination_dock_number,pallets:pallet_count,notes:job_number,urgent,stops_delivered:driver_stops_delivered,revision:edit_revision")
         .eq("driver",slot).eq("scheduled_date",date).order("scheduled_time").order("move_number").order("id"),
       sb.from("transfer_slot_statuses")
         .select("start_minutes,end_minutes,status,custom_title,notes")
@@ -250,14 +253,14 @@
     setBusy(false);
   }
 
-  async function deliverStop(job,stop,location){
+  async function deliverStop(job,stop,location,pickup){
     if(preview||busy)return;
     setBusy(true);
     try{
       const result=await sb.rpc("deliver_my_driver_stop",{
         p_id:job.id,p_stop:stop,p_expected_revision:job.revision
       });
-      feedback.textContent=result.error?.message||"Delivered at "+location+".";
+      feedback.textContent=result.error?.message||(pickup?"Picked up at ":"Delivered at ")+location+".";
       await refresh();
     }finally{setBusy(false)}
   }

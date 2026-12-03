@@ -40,3 +40,14 @@ assert.equal(vm.runInContext('legForStop(0).to',c),'Brodnax 875');
 values.additionalStop2='';
 assert.equal(vm.runInContext('legForStop(0).to',c),'Sunnyvale 100');
 console.log('PASS: Move #658 route legs, saved address corrections, manual street edits, and direct loads.');
+
+Object.assign(values,{origin:'Origin',additionalStop:'Additional pickup',additionalStop2:'First drop',destination:'Final drop',stopType:'Pickup',stopType2:'Drop'});
+const typedLeg=stop=>JSON.parse(vm.runInContext('JSON.stringify(legForStop('+stop+'))',c));
+assert.deepEqual(typedLeg(0),{from:'Origin',to:'First drop'});
+assert.deepEqual(typedLeg(1),{from:'Additional pickup',to:'First drop'});
+assert.deepEqual(typedLeg(2),{from:'Additional pickup',to:'Final drop'});
+Object.assign(values,{additionalStop:'First drop',additionalStop2:'Return pickup',stopType:'Drop',stopType2:'Pickup'});
+assert.deepEqual(typedLeg(0),{from:'Origin',to:'First drop'});
+assert.deepEqual(typedLeg(1),{from:'',to:''});
+assert.deepEqual(typedLeg(2),{from:'Return pickup',to:'Final drop'});
+console.log('PASS: typed pickups drive the sender, typed drops drive the consignee, and empty travel gets no generated addresses.');
