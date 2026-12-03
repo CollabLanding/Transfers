@@ -545,7 +545,7 @@ function handleTransferRealtime(payload){
  const id=String(row.id),previous=items.find(x=>x.id===id);
  if(payload.eventType!=="DELETE"&&!row.scheduled_date){loadData();return}
  const next=payload.eventType==="DELETE"?null:normalize(row);
- if(previous&&next&&JSON.stringify(previous)===JSON.stringify(next))return;
+ if(previous&&next&&(Number(next.edit_revision)<Number(previous.edit_revision)||JSON.stringify(previous)===JSON.stringify(next)))return;
  items=items.filter(x=>x.id!==id);if(next)items.push(next);
  let optionsChanged=false,full=false;
  if(next){
@@ -556,6 +556,55 @@ function handleTransferRealtime(payload){
  if(optionsChanged)renderOptions();
  queueLiveLanes([previous?.driver,next?.driver],full);
 }
+// Reconcile the displayed day after a missed live event without resetting the editor.
+let boardCatchup=null;
+async function catchUpBoard(){
+ if(!live||!user||document.hidden||!window.TransfersAccess.can("view_board"))return;
+ const date=E.boardDate.value,account=user.id;
+ if(!date||(boardCatchup?.date===date&&boardCatchup.account===account))return;
+ const request={date,account};
+ boardCatchup=request;
+ const baseline=new Map(items.map(item=>[item.id,item]));
+ const isCurrent=()=>boardCatchup===request&&E.boardDate.value===date&&user?.id===account&&window.TransfersAccess.can("view_board");
+ try{
+  const rows=new Map();
+  const pageSize=500;
+  let lastId=null;
+  for(;;){
+   let query=sb.from("transfers").select("*").eq("scheduled_date",date).order("id").limit(pageSize);
+   if(lastId)query=query.gt("id",lastId);
+   const result=await query;
+   if(!isCurrent()||result.error)return;
+   for(const row of result.data)rows.set(String(row.id),row);
+   if(result.data.length<pageSize)break;
+   lastId=result.data.at(-1).id;
+  }
+  const current=new Map(items.map(item=>[item.id,item]));
+  for(const [id,row] of rows){
+   // A live update or save that arrived during the read takes precedence.
+   const old=current.get(id);
+   if(old===baseline.get(id)&&(!old||Number(row.edit_revision??0)>=Number(old.edit_revision))){
+    handleTransferRealtime({eventType:"UPDATE",new:row});
+   }
+  }
+  for(const [id,item] of baseline){
+   if(item.scheduled_date===date&&!rows.has(id)&&current.get(id)===item){
+    handleTransferRealtime({eventType:"DELETE",old:{id}});
+   }
+  }
+ }catch(error){
+  console.warn("Could not refresh the transfer board:",error);
+ }finally{
+  if(boardCatchup===request)boardCatchup=null;
+ }
+}
+if(live){
+ setInterval(catchUpBoard,30000);
+ window.addEventListener("focus",catchUpBoard);
+ window.addEventListener("online",catchUpBoard);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)catchUpBoard()});
+}
+
 async function refreshLiveOptions(){
  const [dr,lr]=await Promise.all([loadDriversWithFallback(),loadLocationsWithFallback()]);
  if(dr.error||lr.error)return;
@@ -565,7 +614,7 @@ async function refreshLiveOptions(){
  renderOptions();queueLiveLanes([],true);
 }
 
-async function subscribe(){if(!window.TransfersAccess.can("view_board"))return;if(!live)return;editorPresenceReady=false;if(dataChannel)await sb.removeChannel(dataChannel);if(presence)await sb.removeChannel(presence);dataChannel=sb.channel("transfers-data").on("postgres_changes",{event:"INSERT",schema:"public",table:"transfers"},handleNewTransfer).on("postgres_changes",{event:"*",schema:"public",table:"transfers"},handleTransferRealtime).on("postgres_changes",{event:"*",schema:"public",table:"transfer_drivers"},refreshLiveOptions).on("postgres_changes",{event:"*",schema:"public",table:"transfer_locations"},refreshLiveOptions).on("postgres_changes",{event:"*",schema:"public",table:"driver_schedules"},loadBoardSchedule).on("postgres_changes",{event:"*",schema:"public",table:"driver_downtime"},loadBoardSchedule).on("postgres_changes",{event:"*",schema:"public",table:"transfer_slot_statuses"},payload=>slotStatuses.handleRealtime(payload)).on("postgres_changes",{event:"*",schema:"public",table:"board_box_links"},()=>boxLinks.refresh()).on("postgres_changes",{event:"UPDATE",schema:"public",table:"profiles",filter:"id=eq."+user.id},event=>{profile={...profile,...event.new};publishEditorPresence()}).subscribe();presence=sb.channel("transfers-active",{config:{presence:{key:user.id}}}).on("presence",{event:"sync"},()=>{const unique=new Map();Object.values(presence.presenceState()).forEach(v=>v.forEach(x=>{const id=x.user_id||x.email;if(id&&!unique.has(id))unique.set(id,x)}));renderUsers([...unique.values()]);window.TransferEditors?.sync(Object.values(presence.presenceState()).flat())}).subscribe(s=>{editorPresenceReady=s==="SUBSCRIBED";if(editorPresenceReady)publishEditorPresence();else window.TransferEditors?.sync([])})}
+async function subscribe(){if(!window.TransfersAccess.can("view_board"))return;if(!live)return;editorPresenceReady=false;if(dataChannel)await sb.removeChannel(dataChannel);if(presence)await sb.removeChannel(presence);dataChannel=sb.channel("transfers-data").on("postgres_changes",{event:"INSERT",schema:"public",table:"transfers"},handleNewTransfer).on("postgres_changes",{event:"*",schema:"public",table:"transfers"},handleTransferRealtime).on("postgres_changes",{event:"*",schema:"public",table:"transfer_drivers"},refreshLiveOptions).on("postgres_changes",{event:"*",schema:"public",table:"transfer_locations"},refreshLiveOptions).on("postgres_changes",{event:"*",schema:"public",table:"driver_schedules"},loadBoardSchedule).on("postgres_changes",{event:"*",schema:"public",table:"driver_downtime"},loadBoardSchedule).on("postgres_changes",{event:"*",schema:"public",table:"transfer_slot_statuses"},payload=>slotStatuses.handleRealtime(payload)).on("postgres_changes",{event:"*",schema:"public",table:"board_box_links"},()=>boxLinks.refresh()).on("postgres_changes",{event:"UPDATE",schema:"public",table:"profiles",filter:"id=eq."+user.id},event=>{profile={...profile,...event.new};publishEditorPresence()}).subscribe(status=>{if(status==="SUBSCRIBED")catchUpBoard()});presence=sb.channel("transfers-active",{config:{presence:{key:user.id}}}).on("presence",{event:"sync"},()=>{const unique=new Map();Object.values(presence.presenceState()).forEach(v=>v.forEach(x=>{const id=x.user_id||x.email;if(id&&!unique.has(id))unique.set(id,x)}));renderUsers([...unique.values()]);window.TransferEditors?.sync(Object.values(presence.presenceState()).flat())}).subscribe(s=>{editorPresenceReady=s==="SUBSCRIBED";if(editorPresenceReady)publishEditorPresence();else window.TransferEditors?.sync([])})}
 let statusNotesBaseline=null;
 function closeStatusEditor(showTransferForm=true){
   window.EditGuard?.unpin('transfer_slot_statuses');
@@ -776,7 +825,7 @@ function session(s){
  const next=sessionQueue.then(()=>applySession(s),()=>applySession(s));
  sessionQueue=next.catch(()=>{});return next;
 }
-async function applySession(s){await window.TransfersAccess.ready;if(await window.TransfersAccess.refresh(s)==="Driver")return;if(!s?.user){initializedSessionUser=null;renderUsers([],true);boxLinks.reset();slotStatuses.reset();user=null;editorPresenceReady=false;if(presence){await sb.removeChannel(presence);presence=null;}if(dataChannel){await sb.removeChannel(dataChannel);dataChannel=null;}window.TransferEditors?.setLocal(null);window.TransferEditors?.sync([]);E.login.classList.remove("hidden");return}if(initializedSessionUser===s.user.id&&user?.id===s.user.id){user=s.user;return}if(user?.id!==s.user.id)renderUsers([],true);user=s.user;E.login.classList.add("hidden");E.signout.classList.remove("hidden");let r=await sb.from("profiles").select("display_name,bubble_color").eq("id",user.id).maybeSingle();profile=r.data||{display_name:user.email?.split("@")[0]||"User"};E.me.textContent=String(name()).split("@")[0];E.email.textContent=user.email||"";await loadData();if(!window.TransfersAccess.can("view_board")){initializedSessionUser=user.id;reset();return}await slotStatuses.refresh();await boxLinks.refresh();await subscribe();initializedSessionUser=user.id;
+async function applySession(s){await window.TransfersAccess.ready;if(await window.TransfersAccess.refresh(s)==="Driver")return;if(!s?.user){boardCatchup=null;initializedSessionUser=null;renderUsers([],true);boxLinks.reset();slotStatuses.reset();user=null;editorPresenceReady=false;if(presence){await sb.removeChannel(presence);presence=null;}if(dataChannel){await sb.removeChannel(dataChannel);dataChannel=null;}window.TransferEditors?.setLocal(null);window.TransferEditors?.sync([]);E.login.classList.remove("hidden");return}if(initializedSessionUser===s.user.id&&user?.id===s.user.id){user=s.user;return}if(user?.id!==s.user.id)renderUsers([],true);user=s.user;E.login.classList.add("hidden");E.signout.classList.remove("hidden");let r=await sb.from("profiles").select("display_name,bubble_color").eq("id",user.id).maybeSingle();profile=r.data||{display_name:user.email?.split("@")[0]||"User"};E.me.textContent=String(name()).split("@")[0];E.email.textContent=user.email||"";await loadData();if(!window.TransfersAccess.can("view_board")){initializedSessionUser=user.id;reset();return}await slotStatuses.refresh();await boxLinks.refresh();await subscribe();initializedSessionUser=user.id;
  const job=new URLSearchParams(location.search).get("job");
  if(job)await openTransferEditor(job,{reveal:true});
 }
@@ -857,6 +906,7 @@ function navigateBoardDay(date){
  // Navigation cancels the current edit before initializing the new day's form.
  reset();
  loadBoardSchedule();
+ catchUpBoard();
 }
 $("prev").onclick=()=>navigateBoardDay(add(E.boardDate.value,-1));
 $("next").onclick=()=>navigateBoardDay(add(E.boardDate.value,1));
