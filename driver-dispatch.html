@@ -8,22 +8,28 @@
   <meta name="apple-mobile-web-app-title" content="Driver Transfers">
   <link rel="manifest" href="driver-transfers.webmanifest">
   <link rel="apple-touch-icon" href="driver-transfers-192.png">
-  <link rel="stylesheet" href="driver-dispatch.css?v=20261203-driver-refresh">
+  <link rel="stylesheet" href="driver-dispatch.css?v=20261203-refresh-icon">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script defer src="driver-dispatch.js?v=20261203-driver-refresh"></script>
 </head>
 <body>
   <main>
-    <header>
-      <div>
+    <header class="driver-header">
+      <div class="driver-title-row">
         <h1>Driver Transfers</h1>
-        <p id="driverDate"></p>
+        <button id="driverRefresh" type="button" aria-label="Refresh Driver View" title="Refresh">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 4v6h-6M20 10a8 8 0 1 0 .4 5"/>
+          </svg>
+        </button>
       </div>
-      <div class="driver-header-actions">
-        <button id="driverMessages" type="button" hidden>Messages</button>
-        <button id="driverSignout" type="button" hidden>Sign out</button>
-        <button id="driverRefresh" type="button">Refresh</button>
+      <div class="driver-header-meta">
+        <p id="driverDate"></p>
+        <div class="driver-header-actions">
+          <button id="driverMessages" type="button" hidden>Messages</button>
+          <button id="driverSignout" type="button" hidden>Sign out</button>
+        </div>
       </div>
     </header>
     <section id="driverPreview" hidden aria-label="Driver view preview">
