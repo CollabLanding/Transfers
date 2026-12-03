@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-title" content="Driver Transfers">
   <link rel="manifest" href="driver-transfers.webmanifest">
   <link rel="apple-touch-icon" href="driver-transfers-192.png">
-  <link rel="stylesheet" href="driver-dispatch.css?v=4">
+  <link rel="stylesheet" href="driver-dispatch.css?v=20261203-stops-messages">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script defer src="driver-dispatch.js?v=6"></script>
+  <script defer src="driver-dispatch.js?v=20261203-stops-messages"></script>
 </head>
 <body>
   <main>
@@ -20,7 +20,10 @@
         <h1>Driver Transfers</h1>
         <p id="driverDate"></p>
       </div>
-      <button id="driverSignout" type="button" hidden>Sign out</button>
+      <div class="driver-header-actions">
+        <button id="driverMessages" type="button" hidden>Messages</button>
+        <button id="driverSignout" type="button" hidden>Sign out</button>
+      </div>
     </header>
     <section id="driverPreview" hidden aria-label="Driver view preview">
       <a href="index.html">Back to Transfers</a>
@@ -38,17 +41,21 @@
     </form>
     <section id="driverJobs" aria-label="Today’s schedule"></section>
   </main>
-  <dialog id="dispatchMessage">
-    <form>
-      <h2>Message Dispatch</h2>
-      <label for="driverMessageText" id="driverMessageLabel"></label>
-      <textarea id="driverMessageText" maxlength="400" rows="4" required></textarea>
-      <p id="driverMessageFeedback" role="status"></p>
-      <div class="actions">
-        <button type="button" id="driverMessageCancel">Cancel</button>
-        <button type="submit" class="primary">Send message</button>
-      </div>
+  <dialog id="dispatchMessage" aria-labelledby="driverMessagesTitle">
+    <div class="job-heading">
+      <h2 id="driverMessagesTitle">Messages</h2>
+      <button type="button" id="driverMessageCancel">Close</button>
+    </div>
+    <p id="driverMessageScope" class="detail"></p>
+    <ol id="driverMessageHistory" aria-label="Sent messages"></ol>
+    <button type="button" id="driverMessageOlder" hidden>Load older messages</button>
+    <p id="driverHistoryFeedback" role="status"></p>
+    <form hidden>
+      <label for="driverMessageText" id="driverMessageLabel">Message to dispatch</label>
+      <textarea id="driverMessageText" maxlength="400" rows="3" required></textarea>
+      <div class="actions"><button type="submit" class="primary">Send message</button></div>
     </form>
+    <p id="driverMessageFeedback" role="status"></p>
   </dialog>
 </body>
 </html>
