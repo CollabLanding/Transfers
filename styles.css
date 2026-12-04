@@ -43,20 +43,20 @@ main{grid-template-columns:380px minmax(0,1fr) 155px;align-items:start}
 .card-status{display:block;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#315c79;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
 
 /* Order status colors */
-.card.status-planned{background:#f1f5f9;border-color:#64748b}
-.card.status-planned .card-status{color:#475569}
-.card.status-waiting{background:#f97316;border-color:#ea580c;color:#431407}
-.card.status-waiting .card-status{color:#431407}
-.card.status-in-transit{background:#f2e85c;border-color:#d4bd20}
-.card.status-in-transit .card-status{color:#594a0c}
-.card.status-loading{background:#f59e0b;border-color:#d97706}
-.card.status-loading .card-status{color:#451a03}
-.card.status-loaded{background:#eab308;border-color:#ca8a04}
-.card.status-loaded .card-status{color:#713f12}
-.card.status-on-site{background:#d9e34f;border-color:#b8c62f}
-.card.status-on-site .card-status{color:#4a5010}
-.card.status-delivered{background:#16b85a;border-color:#119447}
-.card.status-delivered .card-status{color:#14532d}
+:is(.card,.route-status).status-planned{background:#f1f5f9;border-color:#64748b}
+:is(.card.status-planned .card-status,.route-status.status-planned){color:#475569}
+:is(.card,.route-status).status-waiting{background:#f97316;border-color:#ea580c;color:#431407}
+:is(.card.status-waiting .card-status,.route-status.status-waiting){color:#431407}
+:is(.card,.route-status).status-in-transit{background:#f2e85c;border-color:#d4bd20}
+:is(.card.status-in-transit .card-status,.route-status.status-in-transit){color:#594a0c}
+:is(.card,.route-status).status-loading{background:#f59e0b;border-color:#d97706}
+:is(.card.status-loading .card-status,.route-status.status-loading){color:#451a03}
+:is(.card,.route-status).status-loaded{background:#eab308;border-color:#ca8a04}
+:is(.card.status-loaded .card-status,.route-status.status-loaded){color:#713f12}
+:is(.card,.route-status).status-on-site{background:#d9e34f;border-color:#b8c62f}
+:is(.card.status-on-site .card-status,.route-status.status-on-site){color:#4a5010}
+:is(.card,.route-status).status-delivered{background:#16b85a;border-color:#119447}
+:is(.card.status-delivered .card-status,.route-status.status-delivered){color:#14532d}
 
 .driverhead[draggable="true"]{cursor:grab;user-select:none}
 .driverhead[draggable="true"]:active{cursor:grabbing}
@@ -129,20 +129,20 @@ html[data-theme="dark"] .loginbox{background:#1a222b;color:#d9e2ea;box-shadow:0 
 html[data-theme="dark"] .iconbtn{background:transparent}
 
 html[data-theme="dark"] .card{color:#e4ebf1}
-html[data-theme="dark"] .card.status-planned{background:#29333d;border-color:#6f7d8a}
-html[data-theme="dark"] .card.status-planned .card-status{color:#c1ccd5}
-html[data-theme="dark"] .card.status-waiting{background:#7c2d12;border-color:#c2410c;color:#fff7ed}
-html[data-theme="dark"] .card.status-waiting .card-status{color:#ffedd5}
-html[data-theme="dark"] .card.status-in-transit{background:#625b16;border-color:#b5a623}
-html[data-theme="dark"] .card.status-in-transit .card-status{color:#fff3a3}
-html[data-theme="dark"] .card.status-loading{background:#92400e;border-color:#d97706}
-html[data-theme="dark"] .card.status-loading .card-status{color:#fef3c7}
-html[data-theme="dark"] .card.status-loaded{background:#5b4a10;border-color:#ca8a04}
-html[data-theme="dark"] .card.status-loaded .card-status{color:#fef08a}
-html[data-theme="dark"] .card.status-on-site{background:#555c18;border-color:#a4b52a}
-html[data-theme="dark"] .card.status-on-site .card-status{color:#e7ee94}
-html[data-theme="dark"] .card.status-delivered{background:#08783b;border-color:#10a452}
-html[data-theme="dark"] .card.status-delivered .card-status{color:#bbf7d0}
+html[data-theme="dark"] :is(.card,.route-status).status-planned{background:#29333d;border-color:#6f7d8a}
+html[data-theme="dark"] :is(.card.status-planned .card-status,.route-status.status-planned){color:#c1ccd5}
+html[data-theme="dark"] :is(.card,.route-status).status-waiting{background:#7c2d12;border-color:#c2410c;color:#fff7ed}
+html[data-theme="dark"] :is(.card.status-waiting .card-status,.route-status.status-waiting){color:#ffedd5}
+html[data-theme="dark"] :is(.card,.route-status).status-in-transit{background:#625b16;border-color:#b5a623}
+html[data-theme="dark"] :is(.card.status-in-transit .card-status,.route-status.status-in-transit){color:#fff3a3}
+html[data-theme="dark"] :is(.card,.route-status).status-loading{background:#92400e;border-color:#d97706}
+html[data-theme="dark"] :is(.card.status-loading .card-status,.route-status.status-loading){color:#fef3c7}
+html[data-theme="dark"] :is(.card,.route-status).status-loaded{background:#5b4a10;border-color:#ca8a04}
+html[data-theme="dark"] :is(.card.status-loaded .card-status,.route-status.status-loaded){color:#fef08a}
+html[data-theme="dark"] :is(.card,.route-status).status-on-site{background:#555c18;border-color:#a4b52a}
+html[data-theme="dark"] :is(.card.status-on-site .card-status,.route-status.status-on-site){color:#e7ee94}
+html[data-theme="dark"] :is(.card,.route-status).status-delivered{background:#08783b;border-color:#10a452}
+html[data-theme="dark"] :is(.card.status-delivered .card-status,.route-status.status-delivered){color:#bbf7d0}
 html[data-theme="dark"] .card .draghint{color:#aebdca}
 
 html[data-theme="dark"] *{scrollbar-color:#46525e #151c23}
