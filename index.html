@@ -11,7 +11,7 @@
       document.documentElement.dataset.theme=saved==="dark"?"dark":"light";
     }catch(_err){}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261202-chat-anchor">
+  <link rel="stylesheet" href="styles.css?v=20261204-route-status-colors">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="edit-guard.js?v=20261016-rapid-saves"></script>
   <script src="config.js?v=20261009-permissions"></script>
@@ -30,11 +30,8 @@
 #addPickup,#addDrop{padding:8px 6px;white-space:nowrap;font-size:12px}
 #form .route-stop-row select{width:100%;min-width:0;font-size:12px}
 #form .route-stop-row select:not(:first-child){padding-inline:5px 15px;background-size:7px 5px;background-position:right 4px center}
-#form .route-type,#form .route-status{font-size:12px;line-height:1.25}
-#form .route-type{padding-left:5px;font-weight:700}
-#form .route-status{color:var(--muted);overflow-wrap:anywhere}
-#form .route-status[data-progress="active"]{color:var(--text);font-weight:700}
-#form .route-status[data-progress="done"]{color:var(--text);font-weight:700}
+#form .route-type,#form .route-status{border:1px solid transparent;border-radius:5px;padding:3px 4px;font-weight:700;overflow-wrap:anywhere}
+#form .route-status:not([class*=" status-"]){color:var(--muted)}
 #form .route-remove{display:grid;place-items:center;justify-self:end;width:32px;min-height:32px;padding:0}
 @media(max-width:480px){
  #form .route-row{--route-columns:minmax(0,1fr) 69px 67px 39px}
@@ -389,7 +386,7 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
           </label>
         </div>
         <div class="row route-row">
-          <div class="route-column-head"><span>Location</span><span>Type</span><span>Driver status</span><span>Dock</span></div>
+          <div class="route-column-head"><span>Location</span><span>Type</span><span>Status</span><span>Dock</span></div>
           <div class="route-stop-row">
             <select id="origin" aria-label="Pickup location" required></select>
             <span class="route-type">Pickup</span>
@@ -594,7 +591,7 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 <script src="packing-slip.js?v=20261203-four-stops"></script>
 <script src="board-scroll.js?v=20261117-personal-scroll"></script>
 <script src="page-settings.js?v=20261202"></script>
-<script src="app.js?v=20261203-route-status"></script>
+<script src="app.js?v=20261204-route-status-colors"></script>
 <script src="order-status.js?v=20261009-permissions"></script>
 <script src="recent-activity.js?v=20261130-search"></script>
 <script src="duplicate-transfer.js?v=20261203-four-stops"></script>

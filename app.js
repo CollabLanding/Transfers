@@ -227,8 +227,8 @@ function renderRouteDriverStatuses(job=items.find(item=>item.id===E.edit.value))
  const status=job?routeDriverStatuses(job):{};
  const update=(element,name)=>{
   element.textContent=name||"—";
-  element.dataset.progress=["Picked up","Delivered"].includes(name)?"done":
-   name&&name!=="Pending"?"active":"";
+  const colorStatus={"At Pickup":"Waiting","Picked up":"Delivered",Pending:"Planned"}[name]||name;
+  element.className="route-status"+(colorStatus?" "+statusClass(colorStatus):"");
  };
  update($("originDriverStatus"),job?.origin===E.origin.value?status.origin:null);
  for(const {location,type,locationKey,typeKey,status:label} of stopFields){
