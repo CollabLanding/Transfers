@@ -66,14 +66,25 @@ function applyDriverScheduleOverlay(lane,driver,date){
  if(cursor<GRID_END)scheduleOverlay(lane,px(cursor),GRID_HEIGHT-px(cursor),"driver-unavailable-overlay");
 }
 
+const etaTimeFormat=new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",hour:"numeric",minute:"2-digit"});
+function transferStatusLabel(job){
+ if(job.order_status!=="In Transit")return job.order_status||"Planned";
+ const eta=Date.parse(job.departure_eta);
+ return "En Route ETA "+(Number.isFinite(eta)?etaTimeFormat.format(eta):"-:--");
+}
+
 function makeCard(x,top,height,stacked){
- const b=document.createElement("article");b.className="card status-"+String(x.order_status||"Planned").toLowerCase().replace(/\s+/g,"-")+(x.urgent?" urgent":"")+(stacked?" visually-stacked":"")+(x.dock_number!=null?" has-dock":"");
+ const statusLabel=transferStatusLabel(x);
+ const dockInHeader=x.dock_number!=null&&x.order_status!=="In Transit";
+ const route=[x.origin,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4,x.destination].filter(Boolean).map(compactLocation).join(" → ");
+ const routeLabel=x.dock_number!=null&&!dockInHeader?[route,"Dock "+x.dock_number].filter(Boolean).join(" · "):route;
+ const b=document.createElement("article");b.className="card status-"+String(x.order_status||"Planned").toLowerCase().replace(/\s+/g,"-")+(x.urgent?" urgent":"")+(stacked?" visually-stacked":"")+(dockInHeader?" has-dock":"");
  b.style.top=top+"px";b.style.height=height+"px";
  const deadlineText=(d,t)=>[d?new Date(d+"T12:00:00").toLocaleDateString(undefined,{month:"numeric",day:"numeric"}):"",t?fmt(t):""].filter(Boolean).join(" ");
  const deadlines=[["PU",deadlineText(x.pickup_by_date,x.pickup_by_time)],["DL",deadlineText(x.deliver_by_date,x.deliver_by_time)]].filter(([,s])=>s);
  if(deadlines.length)b.classList.add("has-deadlines");
- b.innerHTML=(x.urgent?'<span class="urgent-tape" aria-hidden="true"></span>':'')+'<span class="card-topline"><span class="card-status">'+esc(x.order_status||"Planned")+'</span>'+(x.dock_number!=null?'<span class="card-dock">Dock '+esc(x.dock_number)+'</span>':'')+'<span class="card-move">Move #'+esc(x.move_number??"—")+'</span></span><small class="card-route">'+[x.origin,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4,x.destination].filter(Boolean).map(value=>esc(compactLocation(value))).join(' → ')+'</small><b class="card-job">'+esc(x.job_number)+'</b><span class="card-pallet"><span class="card-pallet-count">'+esc(x.pallet_count)+'</span></span>'+(deadlines.length?'<span class="card-deadlines">'+deadlines.map(([k,v])=>'<span>'+k+': '+esc(v)+'</span>').join("")+'</span>':"");
- b.title=[x.order_status,"Move #"+x.move_number,[x.origin,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4,x.destination].filter(Boolean).join(" → "),x.job_number,x.pallet_count+" Pallets",x.dock_number!=null?"Dock "+x.dock_number:""].filter(Boolean).join("\n");return b;
+ b.innerHTML=(x.urgent?'<span class="urgent-tape" aria-hidden="true"></span>':'')+'<span class="card-topline"><span class="card-status">'+esc(statusLabel)+'</span>'+(dockInHeader?'<span class="card-dock">Dock '+esc(x.dock_number)+'</span>':'')+'<span class="card-move">Move #'+esc(x.move_number??"—")+'</span></span><small class="card-route">'+esc(routeLabel)+'</small><b class="card-job">'+esc(x.job_number)+'</b><span class="card-pallet"><span class="card-pallet-count">'+esc(x.pallet_count)+'</span></span>'+(deadlines.length?'<span class="card-deadlines">'+deadlines.map(([k,v])=>'<span>'+k+': '+esc(v)+'</span>').join("")+'</span>':"");
+ b.title=[statusLabel,"Move #"+x.move_number,[x.origin,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4,x.destination].filter(Boolean).join(" → "),x.job_number,x.pallet_count+" Pallets",x.dock_number!=null?"Dock "+x.dock_number:""].filter(Boolean).join("\n");return b;
 }
 function render(data){
  const scroll={x:wrap.scrollLeft,y:wrap.scrollTop};driverSchedule=data.schedules||[];grid.replaceChildren();
