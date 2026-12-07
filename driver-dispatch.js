@@ -20,6 +20,53 @@
   let presence=null, presenceReady=false, presenceUserId=null, driverName=null;
   let pageOpen=true, publishedName=null, presencePending=false;
 
+  let chatAudio=null, chatMarker=null, chatCheckPending=false, chatVisibilityVersion=0;
+
+  function unlockChatAudio(){
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!Audio)return;
+    try{
+      chatAudio??=new Audio();
+      if(chatAudio.state!=="running")chatAudio.resume().catch(()=>{});
+    }catch{}
+  }
+
+  function playChatChime(){
+    if(chatAudio?.state!=="running")return;
+    const start=chatAudio.currentTime;
+    for(const [frequency,volume,delay] of [[880,.12,0],[1175,.08,.09]]){
+      const time=start+delay;
+      const tone=chatAudio.createOscillator();
+      const gain=chatAudio.createGain();
+      tone.frequency.value=frequency;
+      gain.gain.setValueAtTime(.0001,time);
+      gain.gain.linearRampToValueAtTime(volume,time+.015);
+      gain.gain.exponentialRampToValueAtTime(.0001,time+.22);
+      tone.connect(gain).connect(chatAudio.destination);
+      tone.start(time);
+      tone.stop(time+.22);
+    }
+  }
+
+  function resetChatMarker(){
+    chatVisibilityVersion++;
+    chatMarker=null;
+  }
+
+  async function checkTeamChat(){
+    if(!pageOpen||document.hidden||chatCheckPending)return;
+    chatCheckPending=true;
+    const version=chatVisibilityVersion;
+    try{
+      const {data,error}=await sb.rpc("get_driver_team_chat_marker");
+      if(error||data==null||version!==chatVisibilityVersion||!pageOpen||document.hidden)return;
+      const next=BigInt(data);
+      const incoming=chatMarker!==null&&next>chatMarker;
+      if(chatMarker===null||incoming)chatMarker=next;
+      if(incoming)playChatChime();
+    }finally{chatCheckPending=false}
+  }
+
   async function syncPresence(){
     if(!presenceReady||presencePending)return;
     const next=pageOpen&&!document.hidden?driverName:null;
@@ -388,9 +435,17 @@
       location.reload();
     }
   });
-  document.addEventListener("visibilitychange",syncPresence);
-  window.addEventListener("pagehide",()=>{pageOpen=false;syncPresence()});
-  window.addEventListener("pageshow",()=>{pageOpen=true;syncPresence()});
+  document.addEventListener("click",unlockChatAudio);
+  document.addEventListener("keydown",unlockChatAudio);
+  document.addEventListener("visibilitychange",()=>{
+    resetChatMarker();
+    syncPresence();
+    if(!document.hidden)checkTeamChat();
+  });
+  window.addEventListener("pagehide",()=>{pageOpen=false;resetChatMarker();syncPresence()});
+  window.addEventListener("pageshow",()=>{pageOpen=true;syncPresence();checkTeamChat()});
+  checkTeamChat();
+  setInterval(checkTeamChat,4000);
   await refresh(true);
   window.addEventListener("focus",()=>{if(!busy)refresh()});
   setInterval(()=>{if(!document.hidden&&!busy)refresh()},15000);

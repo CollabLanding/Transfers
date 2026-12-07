@@ -434,7 +434,6 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
         <div class="transfer-actions">
           <button class="primary" type="submit" id="save">Add Transfer</button>
           <button type="button" class="hidden" id="duplicate">Duplicate</button>
-          <button type="button" class="hidden" id="textDriver">Text Driver</button>
           <button type="button" class="hidden" id="statusHistory">Status History</button>
           <button type="button" class="danger hidden" id="delete">Delete</button>
           <button type="button" class="hidden" id="cancel">Cancel Edit</button>
@@ -539,36 +538,6 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
     <p id="optionMsg"></p>
   </form>
 </div>
-<div id="smsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="smsTitle">
-  <form id="smsForm" class="modalbox sms-modalbox">
-    <div class="modalhead">
-      <div><small>DRIVER MESSAGE</small><h2 id="smsTitle">Text Driver</h2></div>
-      <button type="button" id="smsClose" class="iconbtn" aria-label="Close">×</button>
-    </div>
-    <div id="smsTransferSummary" class="sms-transfer-summary"></div>
-    <label>Driver Phone
-      <input id="smsPhone" type="tel" autocomplete="tel" placeholder="(214) 555-1234" required>
-    </label>
-    <div class="sms-template-label">Message Template</div>
-    <div class="sms-presets">
-      <button type="button" data-sms-template="assignment">Assignment</button>
-      <button type="button" data-sms-template="update">Update</button>
-    </div>
-    <label>Message
-      <textarea id="smsMessage" maxlength="1600" rows="7" required></textarea>
-    </label>
-    <div class="sms-message-meta"><span id="smsChars">0 / 1600</span><span>Editable before sending</span></div>
-    <div class="modalactions">
-      <button type="button" id="smsCancel">Cancel</button>
-      <button class="primary" type="submit" id="smsSend">Send SMS</button>
-    </div>
-    <p id="smsMsg"></p>
-    <div class="sms-history-wrap">
-      <div class="sms-history-title">Recent texts for this transfer</div>
-      <div id="smsHistory" class="sms-history"><div class="sms-history-empty">No texts sent yet.</div></div>
-    </div>
-  </form>
-</div>
 <div id="login" class="login hidden">
   <form id="loginForm" class="loginbox"><h1>Transfers</h1><p>Sign in to the transfer board.</p><input id="loginEmail" type="email" placeholder="Email" required><input id="loginPassword" type="password" placeholder="Password" required><button class="primary">Sign In</button><p id="loginMsg"></p></form>
 </div>
@@ -599,7 +568,6 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 <script src="theme.js?v=20261009-permissions"></script>
 <script src="chat-typing.js?v=20261014"></script>
 <script src="chat.js?v=20261202-chat-anchor"></script>
-<script src="sms.js?v=20261203-four-stops"></script>
 <script src="user-profile.js?v=20261202-driver-preview"></script>
 
 <script>
