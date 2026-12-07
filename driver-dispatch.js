@@ -67,6 +67,66 @@
     }finally{chatCheckPending=false}
   }
 
+  const pushButton=get("driverPush");
+  let pushRegistration=null, pushReady=null, pushActive=false;
+
+  async function savePushSubscription(subscription,remove=false){
+    const {data,error}=await sb.rpc("manage_driver_push",{
+      p_subscription:subscription?.toJSON()??null,p_remove:remove
+    });
+    if(error)throw error;
+    return data;
+  }
+
+  function setupPush(){
+    if(pushReady||!window.PushManager||!window.Notification||!navigator.serviceWorker)return;
+    pushReady=(async()=>{
+      pushRegistration=await navigator.serviceWorker.register("./driver-push-worker.js");
+      const subscription=await pushRegistration.pushManager.getSubscription();
+      pushActive=!!subscription&&Notification.permission==="granted";
+      pushButton.textContent=pushActive?"Disable notifications":"Enable notifications";
+      pushButton.hidden=false;
+    })().catch(()=>{pushReady=null});
+  }
+
+  async function disablePush(){
+    const subscription=await pushRegistration?.pushManager.getSubscription();
+    if(!subscription)return;
+    // Stop delivery on this device even if the database is temporarily unavailable.
+    if(!await subscription.unsubscribe())throw new Error("Could not unsubscribe");
+    pushActive=false;
+    pushButton.textContent="Enable notifications";
+    await savePushSubscription(subscription,true);
+  }
+
+  pushButton.onclick=async()=>{
+    pushButton.disabled=true;
+    let subscription;
+    try{
+      if(pushActive){
+        await disablePush();
+        feedback.textContent="Team Chat notifications disabled.";
+        return;
+      }
+      if(await Notification.requestPermission()!=="granted"){
+        feedback.textContent="Allow notifications in your device settings to enable Team Chat alerts.";
+        return;
+      }
+      const key=await savePushSubscription(null);
+      if(!key)throw new Error("Push setup is unavailable");
+      const applicationServerKey=Uint8Array.from(atob(key.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+      const registration=await navigator.serviceWorker.ready;
+      subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey});
+      await savePushSubscription(subscription);
+      pushActive=true;
+      pushButton.textContent="Disable notifications";
+      feedback.textContent="Team Chat notifications enabled.";
+    }catch{
+      if(!pushActive)await subscription?.unsubscribe().catch(()=>{});
+      feedback.textContent="Could not update Team Chat notifications. Try again.";
+    }finally{pushButton.disabled=false}
+  };
+
   async function syncPresence(){
     if(!presenceReady||presencePending)return;
     const next=pageOpen&&!document.hidden?driverName:null;
@@ -289,6 +349,7 @@
       if(!preview&&result.error.code==="42501"){
         setDriverPresence(null);
         messagesButton.hidden=true;
+        pushButton.hidden=true;
       }
       previous=null;
       schedule.replaceChildren();
@@ -298,7 +359,7 @@
         : result.error.message;
       return;
     }
-    if(!preview){setDriverPresence(result.data.driver);messagesButton.hidden=false;}
+    if(!preview){setDriverPresence(result.data.driver);messagesButton.hidden=false;setupPush();}
     render(result.data);
     if(clearFeedback||feedback.textContent==="Loading dispatches…")feedback.textContent="";
   }
@@ -399,6 +460,7 @@
   dialog.addEventListener("close",()=>{historyRequest++});
   dialog.addEventListener("cancel",event=>{if(busy)event.preventDefault()});
   get("driverSignout").onclick=async()=>{
+    await disablePush().catch(()=>{});
     const {error}=await sb.auth.signOut();
     if(error)feedback.textContent=error.message;
   };
