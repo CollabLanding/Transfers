@@ -84,10 +84,19 @@ if(typeof document==='undefined')return;
  const $=id=>document.getElementById(id),button=$('invoicing');if(!button)return;
  const C=window.TRANSFERS_CONFIG||{};if(!C.supabaseUrl||!window.supabase)return;
  const sb=window.supabase.createClient(C.supabaseUrl,C.supabaseAnonKey);
- let drivers=[],rows=[],result=null,busy=false,revision=0;
- const updateFilename=()=>{const text=$('invoiceFile').files[0]?.name||'No file chosen';$('invoiceFilename').querySelector('span').textContent=text;$('invoiceFilename').title=text;};
+ let drivers=[],rows=[],result=null,busy=false,revision=0,selectedFile=null;
+ const updateFilename=()=>{const text=selectedFile?.name||'No file chosen';$('invoiceFilename').querySelector('span').textContent=text;$('invoiceFilename').title=text;};
  $('invoiceChoose').onclick=()=>$('invoiceFile').click();
- $('invoiceFile').addEventListener('change',updateFilename);
+ $('invoiceFile').addEventListener('change',()=>{
+ const file=$('invoiceFile').files[0];
+ if(!file)return;
+ selectedFile=file;
+ // Clear the input so selecting this same file again still starts a fresh invoice.
+ $('invoiceFile').value='';
+ updateFilename();
+ resetInvoiceFields();
+ message('Select Read Invoice to extract the new file.');
+ });
  const message=s=>{$('invoiceMsg').textContent=s;};
  const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function invalidate(){revision++;result=null;$('invoiceResults').replaceChildren();$('invoiceExport').disabled=true;}
@@ -95,12 +104,20 @@ if(typeof document==='undefined')return;
  function renderRows(){
  $('invoiceRows').innerHTML=rows.map((r,i)=>`<tr><td><input type="date" aria-label="Billed date ${i+1}" data-row="${i}" data-field="date" value="${escape(r.date)}"></td><td><select aria-label="Driver ${i+1}" data-row="${i}" data-field="driver"><option value="">Select driver</option>${drivers.map(d=>`<option value="${escape(d.name)}" ${d.name===r.driver?'selected':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</option>`).join('')}</select></td><td class="invoice-source">${escape(r.source)}</td><td><button type="button" data-remove="${i}" aria-label="Remove billed row ${i+1}">×</button></td></tr>`).join('');
  }
+ function resetInvoiceFields(){
+ for(const id of ['invoiceNumber','invoiceText','invoiceStart','invoiceEnd'])$(id).value='';
+ $('invoiceDrivers').querySelectorAll('input').forEach(el=>el.checked=false);
+ rows=[];
+ invalidate();
+ renderRows();
+ message('');
+ }
  $('invoiceRows').onchange=e=>{const {row,field}=e.target.dataset;if(row!==undefined){rows[+row][field]=e.target.value;invalidate();}};
  $('invoiceRows').onclick=e=>{const b=e.target.closest('[data-remove]');if(b){rows.splice(+b.dataset.remove,1);invalidate();renderRows();}};
- function acceptText(text){$('invoiceNumber').value=invoiceNumber(text);$('invoiceText').value=text;rows=parse(text,drivers);invalidate();renderRows();const ds=rows.map(r=>r.date).filter(Boolean).sort();if(ds.length){$('invoiceStart').value=ds[0];$('invoiceEnd').value=ds.at(-1);}const matched=new Set(rows.map(r=>r.driver).filter(Boolean));$('invoiceDrivers').querySelectorAll('input').forEach(el=>el.checked=matched.has(el.value));message(`${rows.length} dated rows found. Review names, dates, and the invoice period, then Check Invoice.`);}
+ function acceptText(text){$('invoiceNumber').value=invoiceNumber(text);$('invoiceText').value=text;rows=parse(text,drivers);invalidate();renderRows();const ds=rows.map(r=>r.date).filter(Boolean).sort();$('invoiceStart').value=ds[0]||'';$('invoiceEnd').value=ds.at(-1)||'';const matched=new Set(rows.map(r=>r.driver).filter(Boolean));$('invoiceDrivers').querySelectorAll('input').forEach(el=>el.checked=matched.has(el.value));message(`${rows.length} dated rows found. Review names, dates, and the invoice period, then Check Invoice.`);}
  $('invoiceParse').onclick=()=>acceptText($('invoiceText').value);
  $('invoiceAdd').onclick=()=>{rows.push({date:'',driver:'',source:'Manual entry'});invalidate();renderRows();};
- ['invoiceStart','invoiceEnd','invoiceNumber','invoiceDrivers','invoiceText','invoiceFile'].forEach(id=>$(id).addEventListener('input',invalidate));
+ ['invoiceStart','invoiceEnd','invoiceNumber','invoiceDrivers','invoiceText'].forEach(id=>$(id).addEventListener('input',invalidate));
  button.onclick=async()=>{
  $('invoiceModal').classList.remove('hidden');if(busy)return;message('Loading drivers…');
  try{const r=await sb.from('transfer_drivers').select('name,full_name,is_active,job_type').neq('name','Planning').order('name');if(r.error)throw r.error;drivers=r.data||[];const checked=new Set([...$('invoiceDrivers').querySelectorAll('input:checked')].map(el=>el.value));$('invoiceDrivers').innerHTML=drivers.map(d=>`<label><input type="checkbox" value="${escape(d.name)}" ${checked.has(d.name)?'checked':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</label>`).join('');renderRows();message('Upload an invoice to begin.');}catch(e){message('Could not load drivers: '+e.message);}
@@ -111,20 +128,20 @@ if(typeof document==='undefined')return;
  async function readerPdf(){if(!window.invoicePdf)window.invoicePdf=import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs').catch(e=>{window.invoicePdf=null;throw e;});const p=await window.invoicePdf;p.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';return p;}
  function pageText(items){const lines=[];for(const item of items){if(!item.str?.trim())continue;const y=item.transform[5];let line=lines.find(l=>Math.abs(l.y-y)<3);if(!line){line={y,items:[]};lines.push(line);}line.items.push(item);}return lines.sort((a,b)=>b.y-a.y).map(l=>l.items.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ')).join('\n');}
  $('invoiceRead').onclick=async()=>{
- const file=$('invoiceFile').files[0];if(!file){message('Choose a PDF or image first.');return;}if(file.size>25*1024*1024){message('Choose a file smaller than 25 MB.');return;}
- setBusy(true);invalidate();const token=revision;message('Reading invoice…');let worker=null,pdf=null;
+ const file=selectedFile;if(!file){message('Choose a PDF or image first.');return;}if(file.size>25*1024*1024){message('Choose a file smaller than 25 MB.');return;}
+ resetInvoiceFields();setBusy(true);const token=revision;message('Reading invoice…');let worker=null,pdf=null;
  try{
- const ocr=async image=>{if(!worker){await script('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',()=>!!window.Tesseract);worker=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status)message('Reading invoice: '+m.status+(m.progress?' '+Math.round(m.progress*100)+'%':''));}});}return (await worker.recognize(image)).data.text;};
+ const ocr=async image=>{if(!worker){await script('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',()=>!!window.Tesseract);worker=await Tesseract.createWorker('eng',1,{logger:m=>{if(token===revision&&m.status)message('Reading invoice: '+m.status+(m.progress?' '+Math.round(m.progress*100)+'%':''));}});}return (await worker.recognize(image)).data.text;};
  let text='';if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){
  const lib=await readerPdf();pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
  if(pdf.numPages>30)throw new Error('Please split invoices longer than 30 pages.');
- for(let n=1;n<=pdf.numPages;n++){message(`Reading page ${n} of ${pdf.numPages}…`);const page=await pdf.getPage(n);let txt=pageText((await page.getTextContent()).items);
+ for(let n=1;n<=pdf.numPages;n++){if(token!==revision)return;message(`Reading page ${n} of ${pdf.numPages}…`);const page=await pdf.getPage(n);let txt=pageText((await page.getTextContent()).items);
  const needsBodyOCR=!dates(txt).length||!parse(txt,drivers).some(r=>r.driver);
  if(needsBodyOCR||(n===1&&!invoiceNumber(txt))){const v=page.getViewport({scale:2}),canvas=document.createElement('canvas');if(v.width*v.height>20000000)throw new Error('PDF page is too large. Upload a smaller copy.');canvas.width=v.width;canvas.height=v.height;await page.render({canvasContext:canvas.getContext('2d'),viewport:v}).promise;const scanned=await ocr(canvas);if(needsBodyOCR){const existingNumber=invoiceNumber(txt);txt=scanned;if(existingNumber&&!invoiceNumber(scanned))txt='Invoice #: '+existingNumber+'\n'+txt;}else{const number=invoiceNumber(scanned);if(number)txt='Invoice #: '+number+'\n'+txt;}canvas.width=canvas.height=0;}
  text+=txt+'\n';page.cleanup();}
  }else if(file.type.startsWith('image/'))text=await ocr(file);else throw new Error('Upload a PDF, PNG, JPEG, or WebP image.');
  if(!text.trim())throw new Error('No text was recognized. Try a clearer image or paste invoice text below.');if(token===revision)acceptText(text);
- }catch(e){message('Could not read invoice: '+e.message);}finally{if(worker)await worker.terminate().catch(()=>{});if(pdf)await pdf.destroy().catch(()=>{});setBusy(false);}
+ }catch(e){if(token===revision)message('Could not read invoice: '+e.message);}finally{if(worker)await worker.terminate().catch(()=>{});if(pdf)await pdf.destroy().catch(()=>{});setBusy(false);}
  };
  async function markVerifiedInvoiced(comparison){
  const matches=[...new Map(comparison.billed.filter(r=>r.status==='Verified').map(r=>[r.driver+'|'+r.date,{driver_name:r.driver,schedule_date:r.date,is_invoiced:true,source:'Invoice',invoice_number:$('invoiceNumber').value.trim()}])).values()];
@@ -200,7 +217,13 @@ if(typeof document==='undefined')return;
  finally{setBusy(false);}
  };
  $('invoiceExport').onclick=()=>{if(!result)return;const cell=v=>'"'+String(v??'').replace(/^[=+@\-]/,"'"+'$&').replace(/"/g,'""')+'"';const header=['Result','Date','Driver','Scheduled work','Scheduled hours','Downtime hours','Billable hours','Details'];const lines=[header,...[...result.billed,...result.missing].map(r=>[r.status,r.date,r.driver,r.workType,r.scheduled.toFixed(2),r.down.toFixed(2),r.billable.toFixed(2),r.reason])];const url=URL.createObjectURL(new Blob(['\ufeff'+lines.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'}));const a=document.createElement('a');a.href=url;a.download='invoice-review.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
- sb.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){rows=[];result=null;invalidate();$('invoiceText').value='';$('invoiceFile').value='';updateFilename();$('invoiceNumber').value='';renderRows();$('invoiceModal').classList.add('hidden');}});
+ sb.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){
+ selectedFile=null;
+ $('invoiceFile').value='';
+ updateFilename();
+ resetInvoiceFields();
+ $('invoiceModal').classList.add('hidden');
+ }});
 })();
 })();
 
