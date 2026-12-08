@@ -187,11 +187,17 @@
   }
 
   teamButton.onclick=()=>{
-    if(preview||!driverName)return;
+    if(teamButton.hidden||(!preview&&!driverName))return;
     teamLatest=null;
     teamHistory.replaceChildren();
     teamFeedback.textContent="Loading Team Chat…";
     teamDialog.showModal();
+    if(preview){
+      teamInput.readOnly=true;
+      teamSend.disabled=true;
+      teamFeedback.textContent="Read-only preview. Team Chat history is visible to drivers.";
+      return;
+    }
     loadTeamChat();
     teamTimer=setInterval(loadTeamChat,4000);
   };
@@ -426,6 +432,7 @@
       feedback.textContent="Driver View preview requires an Owner or an Admin with board and user access.";
       return;
     }
+    teamButton.hidden=false;
     const options=await sb.rpc("get_driver_account_options");
     if(options.error){feedback.textContent=options.error.message;return}
     for(const slot of options.data.slots)previewSlot.append(new Option(slot,slot));
