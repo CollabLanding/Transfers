@@ -169,11 +169,14 @@
       const when=new Date(row.created_at);
       const time=Number.isFinite(when.getTime())?when.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
       const who=row.user_name||emailName(row.user_email);
-      const move=!row.user_email&&!row.driver_reply_to&&row.message.match(/^(Move #[0-9]+) · /);
-      const text=move
-        ? '<strong>'+esc(move[1])+'</strong> <button type="button" class="chat-driver-reply" data-reply-driver="'+esc(row.id)+'" aria-label="Reply to driver for '+esc(move[1])+'"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="1.5" width="21" height="21" stroke-width="1" opacity=".55"/><path d="M9 6 4 11l5 5M4 11h9a6 6 0 0 1 6 6v1"/></svg></button> · '+esc(row.message.slice(move[0].length))
-        : (row.driver_reply_move?'<strong>'+esc(row.driver_reply_move)+'</strong> · ':"")+esc(row.message);
-      return '<div class="chat-message" data-chat-id="'+esc(row.id)+'"><div class="chat-meta"><span class="chat-user">'+esc(who)+'</span><span class="chat-time">'+esc(time)+'</span></div><div class="chat-text">'+text+'</div></div>';
+      const move=!row.user_email&&!row.driver_reply_to&&!row.driver_reply_move&&row.message.match(/^(Move #[0-9]+) · /);
+      const moveLabel=move?.[1]||row.driver_reply_move;
+      const reply=move
+        ? ' <button type="button" class="chat-driver-reply" data-reply-driver="'+esc(row.id)+'" aria-label="Reply to driver for '+esc(move[1])+'"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="1.5" width="21" height="21" stroke-width="1" opacity=".55"/><path d="M9 6 4 11l5 5M4 11h9a6 6 0 0 1 6 6v1"/></svg></button>'
+        : "";
+      const moveMeta=moveLabel?'<span class="chat-move-meta"><strong>'+esc(moveLabel)+'</strong>'+reply+'</span>':"";
+      const text=move?row.message.slice(move[0].length):row.message;
+      return '<div class="chat-message" data-chat-id="'+esc(row.id)+'"><div class="chat-meta"><span class="chat-user">'+esc(who)+'</span>'+moveMeta+'<span class="chat-time">'+esc(time)+'</span></div><div class="chat-text">'+esc(text)+'</div></div>';
     }).join("");
     requestAnimationFrame(()=>{list.scrollTop=list.scrollHeight});
   }
@@ -335,8 +338,9 @@
 
     input.value="";
     setReply(null);
-    note.textContent=context?.jobId?"Sent to "+context.driver+".":"";
     if(data)upsert(data);
+    else if(context?.jobId)await load();
+    note.textContent=context?.jobId?"Sent to "+context.driver+".":"";
     input.focus();
   });
 
