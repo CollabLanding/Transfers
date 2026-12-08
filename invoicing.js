@@ -167,7 +167,22 @@ if(typeof document==='undefined')return;
  const symbol=noMatch?'✕':attention?'●':'✓';
  return '<span role="img" aria-label="'+label+'" title="'+escape(r.reason)+'" style="display:inline-block;color:'+color+';font-size:22px;font-weight:700;line-height:1;vertical-align:middle">'+symbol+'</span>';
  }
- function resultTable(title,list){return `<h3>${escape(title)} (${list.length})</h3>`+(list.length?`<div class="invoice-scroll"><table class="invoice-table"><thead><tr><th>Date</th><th>Driver</th><th>Scheduled work</th><th>Scheduled hrs</th><th>Downtime hrs</th><th>Billable hrs</th><th>Result</th></tr></thead><tbody>${list.map(r=>`<tr><td>${escape(r.date||'Unknown')}</td><td>${escape(r.driver||'Unknown')}</td><td>${escape(r.workType||"—")}</td><td>${r.scheduled.toFixed(2)}</td><td>${r.down.toFixed(2)}</td><td>${r.billable.toFixed(2)}</td><td>${resultIcon(r)}</td></tr>`).join('')}</tbody></table></div>`:'<p>None</p>');}
+ const reviewChoices=['Approve','Hold','Reject'];
+ function resultTable(title,list,review=false){
+ const columns=review?reviewChoices.map(choice=>`<th scope="col" class="invoice-review-choice">${choice}</th>`).join(''):'';
+ const checks=(row,index)=>review?reviewChoices.map(choice=>`<td class="invoice-review-choice"><input type="checkbox" data-review-row="${index}" value="${choice}" aria-label="${escape(choice+' '+(row.driver||'unknown driver')+' '+(row.date||'undated row')+' (row '+(index+1)+')')}"></td>`).join(''):'';
+ return `<h3>${escape(title)} (${list.length})</h3>`+(list.length
+  ?`<div class="invoice-scroll"><table class="invoice-table"><thead><tr><th>Date</th><th>Driver</th><th>Scheduled work</th><th>Scheduled hrs</th><th>Downtime hrs</th><th>Billable hrs</th><th>Result</th>${columns}</tr></thead><tbody>${list.map((r,index)=>`<tr><td>${escape(r.date||'Unknown')}</td><td>${escape(r.driver||'Unknown')}</td><td>${escape(r.workType||"—")}</td><td>${r.scheduled.toFixed(2)}</td><td>${r.down.toFixed(2)}</td><td>${r.billable.toFixed(2)}</td><td>${resultIcon(r)}</td>${checks(r,index)}</tr>`).join('')}</tbody></table></div>`:'<p>None</p>');
+ }
+ $('invoiceResults').addEventListener('change',event=>{
+ const choice=event.target;
+ const row=result?.reviewRows[choice.dataset.reviewRow];
+ if(!row||!reviewChoices.includes(choice.value))return;
+ row.reviewDecision=choice.checked?choice.value:'';
+ if(choice.checked){
+  choice.closest('tr').querySelectorAll('[data-review-row]').forEach(input=>{if(input!==choice)input.checked=false;});
+ }
+ });
  $('invoiceCheck').onclick=async()=>{
  const start=$('invoiceStart').value,end=$('invoiceEnd').value,selected=[...$('invoiceDrivers').querySelectorAll('input:checked')].map(el=>el.value);
  if(!$('invoiceNumber').value.trim()){message('Enter the invoice or estimate number before checking.');$('invoiceNumber').focus();return;}
@@ -186,7 +201,7 @@ if(typeof document==='undefined')return;
   workDays.set(key,existing&&existing!==type?'Yard Shuttle / Transportation':type);
  }
  const jobTypes=new Map(drivers.map(driver=>[driver.name,driver.job_type]));
- result=compare(rows,schedules,gaps,selected,start,end,workDays,jobTypes);$('invoiceResults').innerHTML=resultTable('Verified dates',result.billed.filter(r=>r.status==='Verified'))+resultTable('Unverified dates',result.billed.filter(r=>r.status==='Unverified'))+resultTable('Needs review',result.billed.filter(r=>r.status==='Needs review'))+resultTable('Scheduled dates not billed',result.missing);$('invoiceExport').disabled=false;const marked=await markVerifiedInvoiced(result);message('Comparison complete. '+marked+' matched dates marked Invoiced. Review downtime before approving payment.');}catch(e){message('Could not verify invoice: '+e.message);}finally{setBusy(false);}
+ result=compare(rows,schedules,gaps,selected,start,end,workDays,jobTypes);result.reviewRows=result.billed.filter(r=>r.status==='Needs review');$('invoiceResults').innerHTML=resultTable('Verified dates',result.billed.filter(r=>r.status==='Verified'))+resultTable('Unverified dates',result.billed.filter(r=>r.status==='Unverified'))+resultTable('Needs review',result.reviewRows,true)+resultTable('Scheduled dates not billed',result.missing);$('invoiceExport').disabled=false;const marked=await markVerifiedInvoiced(result);message('Comparison complete. '+marked+' matched dates marked Invoiced. Review downtime before approving payment.');}catch(e){message('Could not verify invoice: '+e.message);}finally{setBusy(false);}
  };
  $('invoiceUninvoiced').onclick=async()=>{
  let start=$('invoiceStart').value,end=$('invoiceEnd').value;
@@ -216,7 +231,7 @@ if(typeof document==='undefined')return;
  }catch(e){if(token===revision)message('Could not check uninvoiced days: '+e.message);}
  finally{setBusy(false);}
  };
- $('invoiceExport').onclick=()=>{if(!result)return;const cell=v=>'"'+String(v??'').replace(/^[=+@\-]/,"'"+'$&').replace(/"/g,'""')+'"';const header=['Result','Date','Driver','Scheduled work','Scheduled hours','Downtime hours','Billable hours','Details'];const lines=[header,...[...result.billed,...result.missing].map(r=>[r.status,r.date,r.driver,r.workType,r.scheduled.toFixed(2),r.down.toFixed(2),r.billable.toFixed(2),r.reason])];const url=URL.createObjectURL(new Blob(['\ufeff'+lines.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'}));const a=document.createElement('a');a.href=url;a.download='invoice-review.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ $('invoiceExport').onclick=()=>{if(!result)return;const cell=v=>'"'+String(v??'').replace(/^[=+@\-]/,"'"+'$&').replace(/"/g,'""')+'"';const header=['Result','Date','Driver','Scheduled work','Scheduled hours','Downtime hours','Billable hours','Details','Review decision'];const lines=[header,...[...result.billed,...result.missing].map(r=>[r.status,r.date,r.driver,r.workType,r.scheduled.toFixed(2),r.down.toFixed(2),r.billable.toFixed(2),r.reason,r.reviewDecision||''])];const url=URL.createObjectURL(new Blob(['\ufeff'+lines.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'}));const a=document.createElement('a');a.href=url;a.download='invoice-review.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  sb.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){
  selectedFile=null;
  $('invoiceFile').value='';
