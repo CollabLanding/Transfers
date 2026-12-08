@@ -165,6 +165,28 @@
   document.addEventListener("pointerdown",unlockAudio,{once:true});
   document.addEventListener("keydown",unlockAudio,{once:true});
 
+  let driverReply=null;
+  const replyBanner=document.createElement("div");
+  replyBanner.hidden=true;
+  const replyLabel=document.createElement("span");
+  const cancelReply=document.createElement("button");
+  cancelReply.type="button";
+  cancelReply.textContent="Cancel reply";
+  replyBanner.append(replyLabel," ",cancelReply);
+  form.before(replyBanner);
+  function setDriverReply(row){
+    driverReply=row;
+    replyBanner.hidden=!row;
+    replyLabel.textContent=row?"Replying to "+(row.user_name||"driver")+" · "+row.message.split(" · ")[0]:"";
+  }
+  cancelReply.onclick=()=>setDriverReply(null);
+  list.addEventListener("click",event=>{
+    const action=event.target.closest("[data-reply-driver]");
+    if(!action||send.disabled)return;
+    const row=messages.find(item=>String(item.id)===action.dataset.replyDriver);
+    if(row){setDriverReply(row);input.focus()}
+  });
+
   function render(){
     if(!messages.length){
       list.innerHTML='<div class="chat-empty">No messages yet.<br>Start the conversation.</div>';
@@ -174,7 +196,11 @@
       const when=new Date(row.created_at);
       const time=Number.isFinite(when.getTime())?when.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
       const who=row.user_name||emailName(row.user_email);
-      return '<div class="chat-message" data-chat-id="'+esc(row.id)+'"><div class="chat-meta"><span class="chat-user">'+esc(who)+'</span><span class="chat-time">'+esc(time)+'</span></div><div class="chat-text">'+esc(row.message)+'</div></div>';
+      const move=!row.user_email&&!row.driver_reply_to&&row.message.match(/^(Move #[0-9]+) · /);
+      const text=move
+        ? '<strong>'+esc(move[1])+'</strong> <button type="button" class="chat-driver-reply" data-reply-driver="'+esc(row.id)+'" aria-label="Reply to driver for '+esc(move[1])+'">Reply</button> · '+esc(row.message.slice(move[0].length))
+        : esc(row.message);
+      return '<div class="chat-message" data-chat-id="'+esc(row.id)+'"><div class="chat-meta"><span class="chat-user">'+esc(who)+'</span><span class="chat-time">'+esc(time)+'</span></div><div class="chat-text">'+text+'</div></div>';
     }).join("");
     requestAnimationFrame(()=>{list.scrollTop=list.scrollHeight});
   }
@@ -196,7 +222,7 @@
 
   async function load(){
     const {data,error}=await sb.from("transfer_chat_messages")
-      .select("id,user_id,user_name,user_email,message,created_at")
+      .select("id,user_id,user_name,user_email,message,created_at,driver_reply_to")
       .order("created_at",{ascending:false})
       .limit(100);
     if(error){
@@ -215,6 +241,7 @@
     await window.TransfersAccess.ready;
     await window.TransfersAccess.refresh(session);
     if(!window.TransfersAccess.can("chat"))session=null;
+    if(currentUser?.id!==session?.user?.id)setDriverReply(null);
     currentUser=session?.user||null;
     setChatResizeAccount(currentUser?.id??null);
     if(!currentUser){
@@ -319,8 +346,9 @@
       user_id:currentUser.id,
       user_name:displayName,
       user_email:currentUser.email||"",
-      message
-    }).select("id,user_id,user_name,user_email,message,created_at").single();
+      message,
+      driver_reply_to:driverReply?.id??null
+    }).select("id,user_id,user_name,user_email,message,created_at,driver_reply_to").single();
 
     send.disabled=false;
     input.disabled=false;
@@ -332,6 +360,7 @@
     }
 
     input.value="";
+    setDriverReply(null);
     note.textContent="";
     upsert(data);
     input.focus();

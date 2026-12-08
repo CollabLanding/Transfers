@@ -7,10 +7,29 @@
   const dialog=get("dispatchMessage"), message=get("driverMessageText");
   const messageFeedback=get("driverMessageFeedback"), messageForm=dialog.querySelector("form");
   const send=messageForm.querySelector('[type="submit"]'), cancel=get("driverMessageCancel");
-  const messagesButton=get("driverMessages"), historyList=get("driverMessageHistory");
+  const historyList=get("driverMessageHistory");
   const olderMessages=get("driverMessageOlder"), historyFeedback=get("driverHistoryFeedback");
   const messageTime=new Intl.DateTimeFormat("en-US",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Chicago"});
-  let historyRequest=0, historyCursor=null;
+  let historyRequest=0, historyCursor=null, unreadRequest=0, unreadByMove={};
+
+  function updateUnreadBadges(){
+    for(const node of schedule.querySelectorAll("[data-message-move]")){
+      const unread=Number(unreadByMove[node.dataset.messageMove]||0);
+      const badge=node.querySelector(".driver-message-unread");
+      badge.hidden=unread===0;
+      badge.textContent=unread?String(unread):"";
+      node.setAttribute("aria-label",unread?"Messages, "+unread+" unread":"Messages");
+    }
+  }
+
+  async function refreshUnread(){
+    if(preview&&!previewSlot.value)return;
+    const token=++unreadRequest;
+    const result=await sb.rpc("get_driver_move_unread",preview?{p_slot:previewSlot.value}:{});
+    if(token!==unreadRequest||result.error)return;
+    unreadByMove=result.data||{};
+    updateUnreadBadges();
+  }
   const stages=["Planned","Waiting","Loading","Loaded","In Transit","On Site","Delivered"];
   const driverStatuses=[
     ["At Pickup","Waiting"],["Loading","Loading"],["Loaded","Loaded"],["In Transit","In Transit"],
@@ -66,6 +85,7 @@
       if(incoming){
         playChatChime();
         if(dialog.open)loadMessages();
+        refreshUnread();
       }
     }finally{chatCheckPending=false}
   }
@@ -271,10 +291,19 @@
           actions.append(button(status==="Delivered"&&stops.length?"Deliver final stop":label,()=>updateStatus(job,status),"primary"));
         }
       }
-      actions.append(button("Messages",()=>openMessages(job),undefined,{readOnly:true}));
+      const jobMessages=button("Messages",()=>openMessages(job),"driver-job-messages",{readOnly:true});
+      if(job.move_number!=null){
+        jobMessages.dataset.messageMove=String(job.move_number);
+        const badge=element("span","","driver-message-unread");
+        badge.hidden=true;
+        badge.setAttribute("aria-hidden","true");
+        jobMessages.append(badge);
+      }else jobMessages.disabled=true;
+      actions.append(jobMessages);
       card.append(actions);
       schedule.append(card);
     }
+    updateUnreadBadges();
     if(!data.driver)schedule.append(element("p","Ask dispatch to link your login to a driver column."));
     else if(!entries.length)schedule.append(element("p","You have nothing scheduled today."));
   }
@@ -332,7 +361,8 @@
     previewSlot.onchange=()=>{
       if(dialog.open)dialog.close();
       historyRequest++;
-      messagesButton.hidden=true;
+      unreadRequest++;
+      unreadByMove={};
       previous=null;
       schedule.replaceChildren();
       dateLabel.textContent="";
@@ -352,10 +382,8 @@
     const result=await (preview?loadPreview():sb.rpc("get_my_driver_dispatches"));
     if(generation!==request)return;
     if(result.error){
-      if(preview)messagesButton.hidden=true;
       if(!preview&&result.error.code==="42501"){
         setDriverPresence(null);
-        messagesButton.hidden=true;
         pushButton.hidden=true;
       }
       previous=null;
@@ -366,9 +394,9 @@
         : result.error.message;
       return;
     }
-    messagesButton.hidden=false;
     if(!preview){setDriverPresence(result.data.driver);setupPush();}
     render(result.data);
+    refreshUnread();
     if(clearFeedback||feedback.textContent==="Loading dispatches…")feedback.textContent="";
   }
 
@@ -409,12 +437,14 @@
   }
 
   async function loadMessages(append=false){
+    const moveNumber=selection?.move_number;
+    if(moveNumber==null)return;
     const token=++historyRequest;
     olderMessages.disabled=true;
     historyFeedback.textContent="Loading messages…";
     const result=await sb.rpc(preview?"get_driver_preview_messages":"get_my_driver_messages",{
       ...(preview?{p_slot:previewSlot.value}:{}),
-      p_before:append?historyCursor:null,p_move_number:selection?.move_number??null
+      p_before:append?historyCursor:null,p_move_number:moveNumber
     });
     if(token!==historyRequest||!dialog.open)return;
     olderMessages.disabled=false;
@@ -434,15 +464,20 @@
     historyCursor=rows.at(-1)?.id??null;
     olderMessages.hidden=result.data.length<=50;
     historyFeedback.textContent=historyList.children.length?"":"No messages yet.";
+    const newestIncoming=rows.find(row=>row.dispatch_sender);
+    if(!preview&&newestIncoming){
+      const marked=await sb.rpc("mark_driver_move_read",{p_move_number:moveNumber,p_message_id:newestIncoming.id});
+      if(!marked.error)refreshUnread();
+    }
   }
 
-  function openMessages(job=null){
-    if(busy||(preview&&messagesButton.hidden))return;
+  function openMessages(job){
+    if(busy||job?.move_number==null)return;
     selection=job;
-    messageForm.hidden=!job;
+    messageForm.hidden=false;
     message.readOnly=preview;
     send.disabled=preview;
-    get("driverMessageScope").textContent=job?"Messages for Move #"+(job.move_number??"—"):"Team Chat and messages from dispatch";
+    get("driverMessageScope").textContent="Messages for Move #"+job.move_number;
     message.value="";
     messageFeedback.textContent=preview&&job?"Read-only preview.":"";
     historyList.replaceChildren();
@@ -452,7 +487,6 @@
     loadMessages();
   }
 
-  messagesButton.onclick=()=>openMessages();
   olderMessages.onclick=()=>loadMessages(true);
   messageForm.onsubmit=async event=>{
     event.preventDefault();

@@ -112,3 +112,11 @@ html[data-driver-preview] .actions button:disabled { cursor: default; }
 #driverMessageHistory p { margin: .2rem 0 0; white-space: pre-wrap; }
 #driverMessageHistory time { color: #b4c5d4; font-size: .85rem; }
 #driverHistoryFeedback:empty { display: none; }
+
+.driver-job-messages{position:relative}
+.driver-message-unread{
+  position:absolute;top:-6px;left:-6px;min-width:18px;height:18px;padding:0 4px;
+  display:grid;place-items:center;border-radius:10px;background:#b91c1c;color:#fff;
+  font-size:11px;line-height:1;font-weight:800;
+}
+.driver-message-unread[hidden]{display:none}
