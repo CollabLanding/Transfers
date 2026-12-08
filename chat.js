@@ -171,7 +171,8 @@
   const replyLabel=document.createElement("span");
   const cancelReply=document.createElement("button");
   cancelReply.type="button";
-  cancelReply.textContent="Cancel reply";
+  cancelReply.textContent="Cancel";
+  cancelReply.className="chat-reply-cancel";
   replyBanner.append(replyLabel," ",cancelReply);
   form.before(replyBanner);
   function setDriverReply(row){
