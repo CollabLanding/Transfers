@@ -11,7 +11,7 @@ self.addEventListener("push",event=>{
     const appVisible=windows.some(client=>isDriverPage(client)&&client.visibilityState==="visible");
     const messageId=event.data?.json()?.messageId;
     await self.registration.showNotification("Driver Transfers",{
-      body:"New message in Team Chat",
+      body:"New dispatch message",
       silent:appVisible,
       icon:"driver-transfers-192.png",
       tag:messageId?"team-chat-"+messageId:"team-chat"

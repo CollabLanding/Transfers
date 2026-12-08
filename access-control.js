@@ -8,7 +8,7 @@
  const isAdmin=()=>role==="Owner"||role==="Admin";
  const pageAllowed=()=>page==="recovery.html"?role==="Owner":page==="drivers.html"?any(driverFeatures):page==="driver-profile.html"?can("driver_profiles"):page==="locations.html"?can("locations"):page==="summary.html"?can("summary_reports"):page==="users.html"?isAdmin()&&any(["manage_users","view_permissions"]):true;
  const controlPermissions={
-  "#duplicateDay":"duplicate_day","#textDriver":"send_sms","#statusHistory,#statusHistoryScreen":"status_history",
+  "#duplicateDay":"duplicate_day","#jobMessages":"chat","#statusHistory,#statusHistoryScreen":"status_history",
   ".created-by-link":"recent_activity","#delete":"delete_load","#duplicate":"duplicate_load",
   ".urgent-toggle":"load_deadlines",".resize-handle":"resize_load",".load-chain":"link_boxes",".slot-status-delete,.slot-resize-handle":"manage_status",
   "#slotStatusEditor":"status_notes",".copy-day,.copy-week,.copy-month":"copy_schedules",".clear-shift,#saveSchedule":"driver_schedules",
