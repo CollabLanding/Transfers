@@ -350,7 +350,14 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
  font:10pt/18px Arial,sans-serif;min-height:20px;padding:0 3px;color:#000
 }
 </style>
-<style>#chatList .chat-meta{align-items:center}#chatList .chat-move-meta{display:inline-flex;align-items:center;white-space:nowrap;font-size:11px}#chatList .chat-driver-reply{display:inline-grid;place-items:center;width:17px;height:17px;min-width:0;min-height:0;padding:0;margin-inline:3px;vertical-align:middle;border:0;background:transparent;box-shadow:none}.chat-reply-cancel{width:auto;min-height:22px;padding:2px 6px;font-size:11px;line-height:1.2}</style>
+<style>.chat-panel{--chat-grip-width:24px}
+#chatResize::after{width:var(--chat-grip-width)}
+#chatList{padding-inline:0;scrollbar-gutter:stable both-edges}
+#chatList .chat-meta{display:grid;grid-template-columns:calc(50% - var(--chat-grip-width) / 2) minmax(0,1fr) max-content;align-items:center;gap:0}
+#chatList .chat-user{padding-inline-end:6px}
+#chatList .chat-time{grid-column:3;justify-self:end;padding-inline-start:4px}
+#chatList .chat-move-meta{grid-column:2}
+#chatList .chat-move-meta{display:inline-flex;align-items:center;white-space:nowrap;font-size:11px}#chatList .chat-driver-reply{display:inline-grid;place-items:center;width:17px;height:17px;min-width:0;min-height:0;padding:0;margin-inline:3px;vertical-align:middle;border:0;background:transparent;box-shadow:none}.chat-reply-cancel{width:auto;min-height:22px;padding:2px 6px;font-size:11px;line-height:1.2}</style>
 </head>
 <body class="header-scroll-shell">
 <header>
