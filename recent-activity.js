@@ -151,7 +151,7 @@
 
   function renderAfterLiveUpdate(previousLatest){
     const latest=rows[0]?.id;
-    render(!dayView&&!searchTokens().length&&latest!=null&&String(latest)!==String(previousLatest));
+    render(list.scrollTop<=0&&!dayView&&!searchTokens().length&&latest!=null&&String(latest)!==String(previousLatest));
   }
 
   function mergeRow(row){
