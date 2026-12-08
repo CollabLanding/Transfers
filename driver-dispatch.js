@@ -450,7 +450,7 @@
     olderMessages.disabled=false;
     if(result.error){historyFeedback.textContent=result.error.message;return}
     const rows=result.data.slice(0,50);
-    const nodes=rows.map(row=>{
+    const nodes=[...rows].reverse().map(row=>{
       const item=element("li","");
       const time=element("time",messageTime.format(new Date(row.created_at)));
       time.dateTime=row.created_at;
@@ -459,8 +459,14 @@
       item.append(element("p",row.message));
       return item;
     });
-    if(append)historyList.append(...nodes);
-    else{historyList.replaceChildren(...nodes);historyList.scrollTop=0}
+    if(append){
+      const height=historyList.scrollHeight,position=historyList.scrollTop;
+      historyList.prepend(...nodes);
+      historyList.scrollTop=position+historyList.scrollHeight-height;
+    }else{
+      historyList.replaceChildren(...nodes);
+      historyList.scrollTop=historyList.scrollHeight;
+    }
     historyCursor=rows.at(-1)?.id??null;
     olderMessages.hidden=result.data.length<=50;
     historyFeedback.textContent=historyList.children.length?"":"No messages yet.";
