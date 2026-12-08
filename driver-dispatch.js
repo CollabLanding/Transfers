@@ -442,7 +442,7 @@
     messageForm.hidden=!job;
     message.readOnly=preview;
     send.disabled=preview;
-    get("driverMessageScope").textContent=job?"Messages for Move #"+(job.move_number??"—"):"Messages with dispatch";
+    get("driverMessageScope").textContent=job?"Messages for Move #"+(job.move_number??"—"):"Team Chat and messages from dispatch";
     message.value="";
     messageFeedback.textContent=preview&&job?"Read-only preview.":"";
     historyList.replaceChildren();

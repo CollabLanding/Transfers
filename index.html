@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="edit-guard.js?v=20261016-rapid-saves"></script>
   <script src="config.js?v=20261009-permissions"></script>
-  <script src="access-control.js?v=20261125-driver-dispatch"></script>
+  <script src="access-control.js?v=job-messaging-20261125-driver-dispatch"></script>
 <link rel="stylesheet" href="slot-status.css?v=20261111-centered-grips">
 <link rel="stylesheet" href="status-history.css?v=20261117-reopened-history">
 <script src="popup-dismiss.js?v=20261016" defer></script>
@@ -434,6 +434,7 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
         <div class="transfer-actions">
           <button class="primary" type="submit" id="save">Add Transfer</button>
           <button type="button" class="hidden" id="duplicate">Duplicate</button>
+          <button type="button" class="hidden" id="jobMessages">Messages</button>
           <button type="button" class="hidden" id="statusHistory">Status History</button>
           <button type="button" class="danger hidden" id="delete">Delete</button>
           <button type="button" class="hidden" id="cancel">Cancel Edit</button>
@@ -548,6 +549,16 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 <script src="status-history.js?v=20261117-reopened-history"></script>
 <script src="editor-bubbles.js?v=20261009-vertical-bubbles"></script>
 <script src="driver-availability.js?v=20261012-overnight"></script>
+<dialog id="jobMessageDialog" class="modalbox" aria-labelledby="jobMessageTitle">
+  <form id="jobMessageForm">
+    <div class="modalhead"><h2 id="jobMessageTitle">Messages</h2><button type="button" id="jobMessageClose" class="iconbtn" aria-label="Close">×</button></div>
+    <p id="jobMessageRecipient"></p>
+    <label for="jobMessageText">Message to driver</label>
+    <textarea id="jobMessageText" rows="4" maxlength="400" required></textarea>
+    <p id="jobMessageFeedback" role="status" aria-live="polite"></p>
+    <div class="modalactions"><button class="primary" type="submit">Send message</button></div>
+  </form>
+</dialog>
 <dialog id="packingSlip" aria-labelledby="packingTitle">
  <div class="packing-line-head"><h2 id="packingTitle">Packing Slip</h2><div style="display:flex;align-items:center;gap:8px;margin-left:auto"><button id="packingDoneTop" type="button" class="primary">Done</button><button id="packingClose" type="button" aria-label="Close packing slip">×</button></div></div>
 
@@ -560,14 +571,14 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 <script src="packing-slip.js?v=20261203-four-stops"></script>
 <script src="board-scroll.js?v=20261117-personal-scroll"></script>
 <script src="page-settings.js?v=20261202"></script>
-<script src="app.js?v=20261204-route-status-colors"></script>
+<script src="app.js?v=20261208-job-messaging"></script>
 <script src="order-status.js?v=20261009-permissions"></script>
 <script src="recent-activity.js?v=20261130-search"></script>
 <script src="duplicate-transfer.js?v=20261203-four-stops"></script>
 <script src="duplicate-day.js?v=20261203-four-stops"></script>
 <script src="theme.js?v=20261009-permissions"></script>
 <script src="chat-typing.js?v=20261014"></script>
-<script src="chat.js?v=20261208-standard-team-chat"></script>
+<script src="chat.js?v=20261208-job-messaging"></script>
 <script src="user-profile.js?v=20261202-driver-preview"></script>
 
 <script>

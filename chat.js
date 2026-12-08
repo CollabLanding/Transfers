@@ -85,6 +85,50 @@
 
   const sb=window.supabase.createClient(C.supabaseUrl,C.supabaseAnonKey);
   let currentUser=null,displayName="User",messages=[],channel=null,audioCtx=null;
+  const jobDialog=document.getElementById("jobMessageDialog");
+  const jobForm=document.getElementById("jobMessageForm");
+  const jobText=document.getElementById("jobMessageText");
+  const jobFeedback=document.getElementById("jobMessageFeedback");
+  const jobSend=jobForm?.querySelector('button[type="submit"]');
+  let jobRecipient=null;
+  if(jobDialog&&jobForm&&jobText&&jobFeedback&&jobSend){
+    document.getElementById("jobMessages").onclick=()=>{
+      if(!currentUser||!window.TransfersAccess.can("chat")||!window.TransfersAccess.can("view_board"))return;
+      const id=document.getElementById("editId").value;
+      const driver=document.getElementById("driver").value;
+      if(!id||!driver)return;
+      jobRecipient={id,driver};
+      jobText.value="";
+      jobFeedback.textContent="";
+      document.getElementById("jobMessageRecipient").textContent=
+        document.getElementById("formTitle").textContent+" · "+driver;
+      jobDialog.showModal();
+      jobText.focus();
+    };
+    document.getElementById("jobMessageClose").onclick=()=>jobDialog.close();
+    jobForm.onsubmit=async event=>{
+      event.preventDefault();
+      const content=jobText.value.trim();
+      if(!content||!jobRecipient||jobSend.disabled)return;
+      const recipient=jobRecipient;
+      jobSend.disabled=true;
+      jobText.disabled=true;
+      jobFeedback.textContent="Sending…";
+      try{
+        const {error}=await sb.rpc("send_driver_job_message",{p_job:recipient.id,p_driver:recipient.driver,p_message:content});
+        if(error)throw error;
+        if(jobRecipient===recipient){
+          jobText.value="";
+          jobFeedback.textContent="Sent to "+recipient.driver+".";
+        }
+      }catch(error){
+        if(jobRecipient===recipient)jobFeedback.textContent=error.message||"Could not send message.";
+      }finally{
+        jobSend.disabled=false;
+        jobText.disabled=false;
+      }
+    };
+  }
   const typing=window.ChatTyping.create({client:sb,input,form,anchor:note,getUser:()=>currentUser,canChat:()=>window.TransfersAccess.can("chat"),name:()=>displayName,channelName:"transfers-chat-typing"});
 
   function unlockAudio(){
@@ -174,6 +218,8 @@
     currentUser=session?.user||null;
     setChatResizeAccount(currentUser?.id??null);
     if(!currentUser){
+      jobDialog?.close();
+      jobRecipient=null;
       await typing.stop();
       list.innerHTML='<div class="chat-empty">Sign in to use Team Chat.</div>';
       form.classList.add("hidden");
