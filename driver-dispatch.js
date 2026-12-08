@@ -150,6 +150,79 @@
     }finally{pushButton.disabled=false}
   };
 
+  const teamButton=get("driverTeamChat"),teamDialog=get("driverTeamDialog");
+  const teamHistory=get("driverTeamHistory"),teamForm=get("driverTeamForm");
+  const teamInput=get("driverTeamText"),teamFeedback=get("driverTeamFeedback");
+  const teamSend=teamForm.querySelector('button[type="submit"]');
+  let teamTimer,teamPending=false,teamSending=false,teamRevision=0,teamLatest=null;
+
+  function renderTeamChat(rows,follow=false){
+    if(!teamDialog.open)return;
+    const latest=rows.at(-1)?.id??"";
+    if(latest===teamLatest)return;
+    const atBottom=teamHistory.scrollHeight-teamHistory.scrollTop-teamHistory.clientHeight<8;
+    teamLatest=latest;
+    const top=teamHistory.scrollTop;
+    teamHistory.replaceChildren(...rows.map(row=>{
+      const item=element("li","");
+      const time=element("time",messageTime.format(new Date(row.created_at)));
+      time.dateTime=row.created_at;
+      item.append(element("strong",row.driver+" · "),time,element("p",row.message));
+      return item;
+    }));
+    teamHistory.scrollTop=follow||atBottom?teamHistory.scrollHeight:top;
+  }
+
+  async function loadTeamChat(){
+    if(!teamDialog.open||document.hidden||teamPending||teamSending)return;
+    teamPending=true;
+    const revision=teamRevision;
+    try{
+      const result=await sb.rpc("driver_team_chat");
+      if(revision!==teamRevision||!teamDialog.open)return;
+      if(result.error){teamFeedback.textContent="Could not load Team Chat: "+result.error.message;return}
+      renderTeamChat(result.data);
+      teamFeedback.textContent=result.data.length?"":"No messages yet.";
+    }finally{teamPending=false}
+  }
+
+  teamButton.onclick=()=>{
+    if(preview||!driverName)return;
+    teamLatest=null;
+    teamHistory.replaceChildren();
+    teamFeedback.textContent="Loading Team Chat…";
+    teamDialog.showModal();
+    loadTeamChat();
+    teamTimer=setInterval(loadTeamChat,4000);
+  };
+  get("driverTeamClose").onclick=()=>teamDialog.close();
+  teamDialog.addEventListener("close",()=>{clearInterval(teamTimer);teamRevision++});
+  teamForm.onsubmit=async event=>{
+    event.preventDefault();
+    const content=teamInput.value.trim();
+    if(!content||preview||!driverName||teamSending||!teamDialog.open)return;
+    teamSending=true;
+    const revision=++teamRevision;
+    teamSend.disabled=true;
+    teamInput.disabled=true;
+    teamFeedback.textContent="Sending…";
+    try{
+      const result=await sb.rpc("driver_team_chat",{p_message:content});
+      if(result.error)throw result.error;
+      teamInput.value="";
+      if(revision===teamRevision){
+        renderTeamChat(result.data,true);
+        teamFeedback.textContent="";
+      }
+    }catch(error){
+      if(revision===teamRevision)teamFeedback.textContent="Could not send: "+error.message;
+    }finally{
+      teamSending=false;
+      teamSend.disabled=false;
+      teamInput.disabled=false;
+    }
+  };
+
   async function syncPresence(){
     if(!presenceReady||presencePending)return;
     const next=pageOpen&&!document.hidden?driverName:null;
@@ -385,6 +458,8 @@
       if(!preview&&result.error.code==="42501"){
         setDriverPresence(null);
         pushButton.hidden=true;
+        teamButton.hidden=true;
+        if(teamDialog.open)teamDialog.close();
       }
       previous=null;
       schedule.replaceChildren();
@@ -394,7 +469,7 @@
         : result.error.message;
       return;
     }
-    if(!preview){setDriverPresence(result.data.driver);setupPush();}
+    if(!preview){setDriverPresence(result.data.driver);teamButton.hidden=!result.data.driver;setupPush();}
     render(result.data);
     refreshUnread();
     if(clearFeedback||feedback.textContent==="Loading dispatches…")feedback.textContent="";
