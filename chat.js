@@ -85,50 +85,6 @@
 
   const sb=window.supabase.createClient(C.supabaseUrl,C.supabaseAnonKey);
   let currentUser=null,displayName="User",messages=[],channel=null,audioCtx=null;
-  const jobDialog=document.getElementById("jobMessageDialog");
-  const jobForm=document.getElementById("jobMessageForm");
-  const jobText=document.getElementById("jobMessageText");
-  const jobFeedback=document.getElementById("jobMessageFeedback");
-  const jobSend=jobForm?.querySelector('button[type="submit"]');
-  let jobRecipient=null;
-  if(jobDialog&&jobForm&&jobText&&jobFeedback&&jobSend){
-    document.getElementById("jobMessages").onclick=()=>{
-      if(!currentUser||!window.TransfersAccess.can("chat")||!window.TransfersAccess.can("view_board"))return;
-      const id=document.getElementById("editId").value;
-      const driver=document.getElementById("driver").value;
-      if(!id||!driver)return;
-      jobRecipient={id,driver};
-      jobText.value="";
-      jobFeedback.textContent="";
-      document.getElementById("jobMessageRecipient").textContent=
-        document.getElementById("formTitle").textContent+" · "+driver;
-      jobDialog.showModal();
-      jobText.focus();
-    };
-    document.getElementById("jobMessageClose").onclick=()=>jobDialog.close();
-    jobForm.onsubmit=async event=>{
-      event.preventDefault();
-      const content=jobText.value.trim();
-      if(!content||!jobRecipient||jobSend.disabled)return;
-      const recipient=jobRecipient;
-      jobSend.disabled=true;
-      jobText.disabled=true;
-      jobFeedback.textContent="Sending…";
-      try{
-        const {error}=await sb.rpc("send_driver_job_message",{p_job:recipient.id,p_driver:recipient.driver,p_message:content});
-        if(error)throw error;
-        if(jobRecipient===recipient){
-          jobText.value="";
-          jobFeedback.textContent="Sent to "+recipient.driver+".";
-        }
-      }catch(error){
-        if(jobRecipient===recipient)jobFeedback.textContent=error.message||"Could not send message.";
-      }finally{
-        jobSend.disabled=false;
-        jobText.disabled=false;
-      }
-    };
-  }
   const typing=window.ChatTyping.create({client:sb,input,form,anchor:note,getUser:()=>currentUser,canChat:()=>window.TransfersAccess.can("chat"),name:()=>displayName,channelName:"transfers-chat-typing"});
 
   function unlockAudio(){
@@ -165,7 +121,8 @@
   document.addEventListener("pointerdown",unlockAudio,{once:true});
   document.addEventListener("keydown",unlockAudio,{once:true});
 
-  let driverReply=null;
+  let replyContext=null;
+  const chatMaxLength=input.maxLength;
   const replyBanner=document.createElement("div");
   replyBanner.hidden=true;
   const replyLabel=document.createElement("span");
@@ -175,17 +132,32 @@
   cancelReply.className="chat-reply-cancel";
   replyBanner.append(replyLabel," ",cancelReply);
   form.before(replyBanner);
-  function setDriverReply(row){
-    driverReply=row;
-    replyBanner.hidden=!row;
-    replyLabel.textContent=row?"Replying to "+(row.user_name||"driver")+" · "+row.message.split(" · ")[0]:"";
+  function setReply(context){
+    replyContext=context;
+    replyBanner.hidden=!context;
+    replyLabel.textContent=context?context.label:"";
+    input.maxLength=context?.jobId?400:chatMaxLength;
   }
-  cancelReply.onclick=()=>setDriverReply(null);
+  cancelReply.onclick=()=>{
+    if(send.disabled)return;
+    setReply(null);
+    input.focus();
+  };
+  document.getElementById("jobMessages")?.addEventListener("click",()=>{
+    if(send.disabled||!currentUser||!window.TransfersAccess.can("chat")||!window.TransfersAccess.can("view_board"))return;
+    const jobId=document.getElementById("editId").value;
+    const driver=document.getElementById("driver").value;
+    if(!jobId||!driver)return;
+    const move=document.getElementById("formTitle").textContent.replace(/^Transfer Info\s*/,"");
+    setReply({jobId,driver,label:move+" · Message to "+driver});
+    form.scrollIntoView({block:"nearest"});
+    input.focus({preventScroll:true});
+  });
   list.addEventListener("click",event=>{
     const action=event.target.closest("[data-reply-driver]");
     if(!action||send.disabled)return;
     const row=messages.find(item=>String(item.id)===action.dataset.replyDriver);
-    if(row){setDriverReply(row);input.focus()}
+    if(row){setReply({replyTo:row.id,label:"Replying to "+(row.user_name||"driver")+" · "+row.message.split(" · ")[0]});input.focus()}
   });
 
   function render(){
@@ -242,12 +214,10 @@
     await window.TransfersAccess.ready;
     await window.TransfersAccess.refresh(session);
     if(!window.TransfersAccess.can("chat"))session=null;
-    if(currentUser?.id!==session?.user?.id)setDriverReply(null);
+    if(currentUser?.id!==session?.user?.id)setReply(null);
     currentUser=session?.user||null;
     setChatResizeAccount(currentUser?.id??null);
     if(!currentUser){
-      jobDialog?.close();
-      jobRecipient=null;
       await typing.stop();
       list.innerHTML='<div class="chat-empty">Sign in to use Team Chat.</div>';
       form.classList.add("hidden");
@@ -337,18 +307,21 @@
   form.addEventListener("submit",async e=>{
     e.preventDefault();
     const message=input.value.trim();
-    if(!message||!currentUser)return;
+    if(!message||!currentUser||send.disabled)return;
+    const context=replyContext;
 
     send.disabled=true;
     input.disabled=true;
     note.textContent="Sending…";
 
-    const {data,error}=await sb.from("transfer_chat_messages").insert({
+    const {data,error}=context?.jobId
+      ? await sb.rpc("send_driver_job_message",{p_job:context.jobId,p_driver:context.driver,p_message:message})
+      : await sb.from("transfer_chat_messages").insert({
       user_id:currentUser.id,
       user_name:displayName,
       user_email:currentUser.email||"",
       message,
-      driver_reply_to:driverReply?.id??null
+      driver_reply_to:context?.replyTo??null
     }).select("id,user_id,user_name,user_email,message,created_at,driver_reply_to,driver_reply_move").single();
 
     send.disabled=false;
@@ -361,9 +334,9 @@
     }
 
     input.value="";
-    setDriverReply(null);
-    note.textContent="";
-    upsert(data);
+    setReply(null);
+    note.textContent=context?.jobId?"Sent to "+context.driver+".":"";
+    if(data)upsert(data);
     input.focus();
   });
 
