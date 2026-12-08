@@ -100,17 +100,17 @@ html[data-driver-preview] .actions button:disabled { cursor: default; }
 .driver-header-meta { flex-wrap: wrap; }
 #driverRefresh { display: grid; place-items: center; flex: 0 0 44px; width: 44px; padding: 0; }
 .driver-header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .45rem; margin-inline-start: auto; }
-.delivery-stops, #driverMessageHistory { display: grid; gap: .5rem; margin: .8rem 0; padding: 0; list-style: none; }
+.delivery-stops, #driverMessageHistory, #driverTeamHistory { display: grid; gap: .5rem; margin: .8rem 0; padding: 0; list-style: none; }
 .delivery-stops li {
   display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; justify-content: space-between;
   padding: .5rem 0; border-top: 1px solid #394b5b;
 }
 .delivery-stops .stop-done { color: #a5e5bb; }
-#dispatchMessage { max-height: calc(100dvh - 2rem); overflow: auto; }
-#driverMessageHistory { max-height: min(34dvh, 20rem); overflow: auto; }
-#driverMessageHistory li { padding: .65rem; background: #263543; border-radius: .5rem; overflow-wrap: anywhere; }
-#driverMessageHistory p { margin: .2rem 0 0; white-space: pre-wrap; }
-#driverMessageHistory time { color: #b4c5d4; font-size: .85rem; }
+#dispatchMessage, #driverTeamDialog { max-height: calc(100dvh - 2rem); overflow: auto; }
+#driverMessageHistory, #driverTeamHistory { max-height: min(34dvh, 20rem); overflow: auto; }
+#driverMessageHistory li, #driverTeamHistory li { padding: .65rem; background: #263543; border-radius: .5rem; overflow-wrap: anywhere; }
+#driverMessageHistory p, #driverTeamHistory p { margin: .2rem 0 0; white-space: pre-wrap; }
+#driverMessageHistory time, #driverTeamHistory time { color: #b4c5d4; font-size: .85rem; }
 #driverHistoryFeedback:empty { display: none; }
 
 .driver-job-messages{position:relative}

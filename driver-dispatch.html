@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-title" content="Driver Transfers">
   <link rel="manifest" href="driver-transfers.webmanifest">
   <link rel="apple-touch-icon" href="driver-transfers-192.png">
-  <link rel="stylesheet" href="driver-dispatch.css?v=20261208-move-unread">
+  <link rel="stylesheet" href="driver-dispatch.css?v=20261208-driver-team-room">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script defer src="driver-dispatch.js?v=20261208-chronological-messages"></script>
+  <script defer src="driver-dispatch.js?v=20261208-driver-team-room"></script>
 </head>
 <body>
   <main>
@@ -27,6 +27,7 @@
       <div class="driver-header-meta">
         <p id="driverDate"></p>
         <div class="driver-header-actions">
+          <button id="driverTeamChat" type="button" hidden>Team Chat</button>
           <button id="driverPush" type="button" hidden>Enable notifications</button>
           <button id="driverSignout" type="button" hidden>Sign out</button>
         </div>
@@ -63,6 +64,19 @@
       <div class="actions"><button type="submit" class="primary">Send message</button></div>
     </form>
     <p id="driverMessageFeedback" role="status"></p>
+  </dialog>
+  <dialog id="driverTeamDialog" aria-labelledby="driverTeamTitle">
+    <div class="job-heading">
+      <h2 id="driverTeamTitle">Team Chat</h2>
+      <button id="driverTeamClose" type="button">Close</button>
+    </div>
+    <ol id="driverTeamHistory" aria-label="Driver Team Chat messages"></ol>
+    <form id="driverTeamForm">
+      <label for="driverTeamText">Message to the driver team</label>
+      <textarea id="driverTeamText" maxlength="400" rows="2" required></textarea>
+      <div class="actions"><button type="submit" class="primary">Send message</button></div>
+    </form>
+    <p id="driverTeamFeedback" role="status"></p>
   </dialog>
   <script>
     document.getElementById("driverRefresh").addEventListener("click", event=>{
