@@ -198,7 +198,7 @@
       const who=row.user_name||emailName(row.user_email);
       const move=!row.user_email&&!row.driver_reply_to&&row.message.match(/^(Move #[0-9]+) · /);
       const text=move
-        ? '<strong>'+esc(move[1])+'</strong> <button type="button" class="chat-driver-reply" data-reply-driver="'+esc(row.id)+'" aria-label="Reply to driver for '+esc(move[1])+'">Reply</button> · '+esc(row.message.slice(move[0].length))
+        ? '<strong>'+esc(move[1])+'</strong> <button type="button" class="chat-driver-reply" data-reply-driver="'+esc(row.id)+'" aria-label="Reply to driver for '+esc(move[1])+'"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6 4 11l5 5M4 11h9a6 6 0 0 1 6 6v1"/></svg></button> · '+esc(row.message.slice(move[0].length))
         : esc(row.message);
       return '<div class="chat-message" data-chat-id="'+esc(row.id)+'"><div class="chat-meta"><span class="chat-user">'+esc(who)+'</span><span class="chat-time">'+esc(time)+'</span></div><div class="chat-text">'+text+'</div></div>';
     }).join("");
