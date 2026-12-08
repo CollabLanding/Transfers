@@ -185,11 +185,11 @@
     return card;
   }
 
-  function button(label,handler,className){
+  function button(label,handler,className,{readOnly=false}={}){
     const node=element("button",label,className);
     node.type="button";
-    node.disabled=preview;
-    if(!preview)node.onclick=handler;
+    node.disabled=preview&&!readOnly;
+    if(!node.disabled)node.onclick=handler;
     return node;
   }
 
@@ -268,7 +268,7 @@
           actions.append(button(status==="Delivered"&&stops.length?"Deliver final stop":label,()=>updateStatus(job,status),"primary"));
         }
       }
-      actions.append(button("Messages",()=>openMessages(job)));
+      actions.append(button("Messages",()=>openMessages(job),undefined,{readOnly:true}));
       card.append(actions);
       schedule.append(card);
     }
@@ -327,6 +327,9 @@
     previewSlot.disabled=!options.data.slots.length;
     feedback.textContent=previewSlot.disabled?"No active drivers are available.":"";
     previewSlot.onchange=()=>{
+      if(dialog.open)dialog.close();
+      historyRequest++;
+      messagesButton.hidden=true;
       previous=null;
       schedule.replaceChildren();
       dateLabel.textContent="";
@@ -346,6 +349,7 @@
     const result=await (preview?loadPreview():sb.rpc("get_my_driver_dispatches"));
     if(generation!==request)return;
     if(result.error){
+      if(preview)messagesButton.hidden=true;
       if(!preview&&result.error.code==="42501"){
         setDriverPresence(null);
         messagesButton.hidden=true;
@@ -359,7 +363,8 @@
         : result.error.message;
       return;
     }
-    if(!preview){setDriverPresence(result.data.driver);messagesButton.hidden=false;setupPush();}
+    messagesButton.hidden=false;
+    if(!preview){setDriverPresence(result.data.driver);setupPush();}
     render(result.data);
     if(clearFeedback||feedback.textContent==="Loading dispatches…")feedback.textContent="";
   }
@@ -404,7 +409,8 @@
     const token=++historyRequest;
     olderMessages.disabled=true;
     historyFeedback.textContent="Loading messages…";
-    const result=await sb.rpc("get_my_driver_messages",{
+    const result=await sb.rpc(preview?"get_driver_preview_messages":"get_my_driver_messages",{
+      ...(preview?{p_slot:previewSlot.value}:{}),
       p_before:append?historyCursor:null,p_move_number:selection?.move_number??null
     });
     if(token!==historyRequest||!dialog.open)return;
@@ -426,12 +432,14 @@
   }
 
   function openMessages(job=null){
-    if(preview||busy)return;
+    if(busy||(preview&&messagesButton.hidden))return;
     selection=job;
     messageForm.hidden=!job;
+    message.readOnly=preview;
+    send.disabled=preview;
     get("driverMessageScope").textContent=job?"Sent to dispatch for Move #"+(job.move_number??"—"):"Messages you sent to dispatch";
     message.value="";
-    messageFeedback.textContent="";
+    messageFeedback.textContent=preview&&job?"Read-only preview.":"";
     historyList.replaceChildren();
     historyCursor=null;
     olderMessages.hidden=true;
