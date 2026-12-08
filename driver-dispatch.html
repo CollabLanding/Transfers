@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="driver-dispatch.css?v=20261203-refresh-icon">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script defer src="driver-dispatch.js?v=20261208-preview-messages"></script>
+  <script defer src="driver-dispatch.js?v=20261208-dispatch-replies"></script>
 </head>
 <body>
   <main>
@@ -55,7 +55,7 @@
       <button type="button" id="driverMessageCancel">Close</button>
     </div>
     <p id="driverMessageScope" class="detail"></p>
-    <ol id="driverMessageHistory" aria-label="Sent messages"></ol>
+    <ol id="driverMessageHistory" aria-label="Messages with dispatch"></ol>
     <button type="button" id="driverMessageOlder" hidden>Load older messages</button>
     <p id="driverHistoryFeedback" role="status"></p>
     <form hidden>

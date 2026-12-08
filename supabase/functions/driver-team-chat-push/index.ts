@@ -5,16 +5,18 @@ Deno.serve(async (request) => {
   if (request.method !== "POST" || !secret || !/^[a-f0-9]{64}$/.test(secret)) {
     return new Response(null, { status: 401 });
   }
+  const payload = await request.json().catch(() => null);
+  if (!payload || !/^\d+$/.test(payload.messageId)) return new Response(null, { status: 400 });
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   async function delivery(endpoint?: string) {
-    return fetch(Deno.env.get("SUPABASE_URL") + "/rest/v1/rpc/driver_push_delivery", {
+    return fetch(Deno.env.get("SUPABASE_URL") + "/rest/v1/rpc/driver_push_delivery_for_message", {
       method: "POST",
       headers: {
         apikey: serviceKey,
         Authorization: "Bearer " + serviceKey,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ p_secret: secret, p_endpoint: endpoint ?? null }),
+      body: JSON.stringify({ p_secret: secret, p_message_id: payload.messageId, p_endpoint: endpoint ?? null }),
     });
   }
 
@@ -22,8 +24,7 @@ Deno.serve(async (request) => {
   if (!config.ok) return new Response(null, { status: 502 });
   const settings = await config.json();
   if (!settings) return new Response(null, { status: 401 });
-  const payload = await request.json().catch(() => null);
-  if (!payload || !/^\d+$/.test(payload.messageId)) return new Response(null, { status: 400 });
+
 
   await Promise.all(settings.subscriptions.map(async (subscription: webpush.PushSubscription) => {
     try {

@@ -63,7 +63,10 @@
       const next=BigInt(data);
       const incoming=chatMarker!==null&&next>chatMarker;
       if(chatMarker===null||incoming)chatMarker=next;
-      if(incoming)playChatChime();
+      if(incoming){
+        playChatChime();
+        if(dialog.open)loadMessages();
+      }
     }finally{chatCheckPending=false}
   }
 
@@ -421,14 +424,16 @@
       const item=element("li","");
       const time=element("time",messageTime.format(new Date(row.created_at)));
       time.dateTime=row.created_at;
-      item.append(time,element("p",row.message));
+      item.append(time);
+      if(row.dispatch_sender)item.append(element("strong"," From "+row.dispatch_sender));
+      item.append(element("p",row.message));
       return item;
     });
     if(append)historyList.append(...nodes);
     else{historyList.replaceChildren(...nodes);historyList.scrollTop=0}
     historyCursor=rows.at(-1)?.id??null;
     olderMessages.hidden=result.data.length<=50;
-    historyFeedback.textContent=historyList.children.length?"":"No messages sent yet.";
+    historyFeedback.textContent=historyList.children.length?"":"No messages yet.";
   }
 
   function openMessages(job=null){
@@ -437,7 +442,7 @@
     messageForm.hidden=!job;
     message.readOnly=preview;
     send.disabled=preview;
-    get("driverMessageScope").textContent=job?"Sent to dispatch for Move #"+(job.move_number??"—"):"Messages you sent to dispatch";
+    get("driverMessageScope").textContent=job?"Messages for Move #"+(job.move_number??"—"):"Messages with dispatch";
     message.value="";
     messageFeedback.textContent=preview&&job?"Read-only preview.":"";
     historyList.replaceChildren();
