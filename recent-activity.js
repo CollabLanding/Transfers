@@ -149,11 +149,17 @@
 
   window.focusTransferActivity=loadActivityForTransfer;
 
+  function renderAfterLiveUpdate(previousLatest){
+    const latest=rows[0]?.id;
+    render(!dayView&&!searchTokens().length&&latest!=null&&String(latest)!==String(previousLatest));
+  }
+
   function mergeRow(row){
     if(!row||row.id==null)return;
     if(!inDay(row)){if(rows.some(r=>String(r.id)===String(row.id)))removeRow(row);return;}
+    const previousLatest=rows[0]?.id;
     const i=rows.findIndex(x=>String(x.id)===String(row.id));if(i>=0)rows[i]=row;else rows.push(row);
-    sortRows();render();const version=viewVersion;
+    sortRows();renderAfterLiveUpdate(previousLatest);const version=viewVersion;
     hydrateMoveNumbers([row]).then(()=>{if(version===viewVersion)render()});
   }
 
@@ -200,8 +206,9 @@
       else{const r=await sb.from("transfer_activity").select("id,transfer_id,action,actor_name,move_number,job_number,driver,details,created_at").order("created_at",{ascending:false}).limit(40);if(r.error)throw r.error;data=r.data||[];}
       await hydrateMoveNumbers(data);
       if(version!==viewVersion||sequence!==loadSequence||account!==sessionUserId)return false;
+      const previousLatest=rows[0]?.id;
       if(day)rows=data;else{const merged=new Map(rows.map(r=>[String(r.id),r]));data.forEach(r=>merged.set(String(r.id),r));rows=[...merged.values()];}
-      sortRows();hasMore=day?false:data.length>=40;render();return true;
+      sortRows();hasMore=day?false:data.length>=40;renderAfterLiveUpdate(previousLatest);return true;
     }catch(error){if(version===viewVersion&&sequence===loadSequence&&!rows.length)list.innerHTML='<div class="activity-empty">Could not load Recent Activity.</div>';console.error("Recent Activity load failed",error);return false;}
   }
 
