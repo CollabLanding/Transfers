@@ -415,7 +415,7 @@ function makeCard(x,visualTop=null,visualHeight=null,stacked=false){
    '<small class="card-route">'+route.map(([location,dock])=>esc(compactLocation(location))+(dock==null?"":'<sup class="card-route-dock" aria-label="Dock '+esc(dock)+'">'+esc(dock)+'</sup>')).join(" → ")+'</small>'+
    '<b class="card-job">'+esc(x.job_number)+'</b>'+
    (x.order_status==="In Transit"&&x.departure_eta?'<small class="card-maps-attribution" translate="no">Google Maps</small>':'')+
-   '<span class="card-pallet"><span class="card-pallet-count">'+esc(x.pallet_count)+'</span></span>'+
+   '<span class="card-pallet"><span class="card-pallet-count'+(Number(x.pallet_count)===1?' singular':'')+'">'+esc(x.pallet_count)+'</span></span>'+
    '<small class="card-creator">'+esc(x.created_by_name)+'</small>'+
    (deadlines.length?'<span class="card-deadlines">'+deadlines.map(([label,value])=>'<span>'+label+': '+esc(value)+'</span>').join('')+'</span>':'');
  b.title=[route.map(([location,dock,type])=>(type?type+' · ':'')+location+(dock==null?'':' (Dock '+dock+')')).join(' → '),x.job_number,...deadlines.map(([label,value])=>label+': '+value)].join('\n');

@@ -4,6 +4,7 @@
  const addressClient=window.supabase&&window.TRANSFERS_CONFIG?.supabaseUrl?window.supabase.createClient(window.TRANSFERS_CONFIG.supabaseUrl,window.TRANSFERS_CONFIG.supabaseAnonKey):null;
  const copy=v=>JSON.parse(JSON.stringify(v));
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const palletLabel=count=>count+(count===1?" pallet":" pallets");
  const total=lines=>lines.reduce((sum,line)=>sum+Number(line.pallets||0),0);
  const partNotes=lines=>lines.flatMap(line=>(line.parts||[]).map(part=>part.un||part.number)).filter(Boolean).join(" | ");
  const routeFields=["origin","additionalStop","additionalStop2","additionalStop3","additionalStop4","destination"];
@@ -24,7 +25,7 @@
   const to=points.slice(index+1).find(point=>point.type==="Drop");
   return {from:from?.name||"",to:to?.name||""};
  }
- function updateButton(){const n=saved?.length?total(saved):legacy;$("pallet").value=String(n);$("packingTotal").textContent=n+" pallets"}
+ function updateButton(){const n=saved?.length?total(saved):legacy;$("pallet").value=String(n);$("packingTotal").textContent=palletLabel(n)}
  window.PackingSlip={load(lines,count=0){saved=Array.isArray(lines)&&lines.length?copy(lines):null;legacy=Number(count)||0;updateButton()},value:()=>saved?copy(saved):null};
  const printFooter="<footer class=\"packing-slip-footer\">\n <div class=\"packing-declared\"><div>Note: Where the rate is dependent on value, shippers are required to state specifically in writing the agreed or declared value of the property. The agreed or declared value of the property is hereby specifically stated by the shipper to be not exceeding: $ <span class=\"packing-blank packing-value\"></span></div><div>Per: <span class=\"packing-blank\"></span></div></div>\n <div class=\"packing-signatures\">\n  <div><div class=\"packing-sign-row\"><span>SHIPPER:</span><span class=\"packing-blank\"></span></div><div class=\"packing-sign-row\"><span>PER:</span><span class=\"packing-blank\"></span></div><div class=\"packing-sign-row\"><span>EMERGENCY RESPONSE TELEPHONE NUMBER:</span><span class=\"packing-blank\"></span></div></div>\n  <div><div class=\"packing-sign-row\"><span>CARRIER:</span><span class=\"packing-blank\"></span></div><div class=\"packing-sign-row\"><span>PER:</span><span class=\"packing-blank\"></span></div><div class=\"packing-sign-row\"><span>DATE:</span><span class=\"packing-blank\"></span></div></div>\n </div>\n <div class=\"packing-hazmat\">* Mark with “X” to designate Hazardous Material as defined in Title 49 of the Code of Federal Regulations. Monitored at all times the Hazardous Material is in transportation including storage incidental to transportation (1 72 604).</div>\n</footer>";
 
@@ -93,10 +94,10 @@
    for(const group of section.querySelectorAll(".packing-line")){
     if(packingRowHasProduct(group))n+=Number(group.querySelector(".packing-count")?.value)||0;
    }
-   sum+=n;if(section.querySelector(".packing-stop-total"))section.querySelector(".packing-stop-total").textContent=n+" pallets";
+   sum+=n;if(section.querySelector(".packing-stop-total"))section.querySelector(".packing-stop-total").textContent=palletLabel(n);
    section.querySelector(".bol-total").textContent=String(n);
   }
-  $("packingDraftTotal").textContent="Total: "+(sum||(!saved?legacy:0))+" pallets";error.textContent="";
+  $("packingDraftTotal").textContent="Total: "+palletLabel(sum||(!saved?legacy:0));error.textContent="";
  }
  function read(){
   defaultPalletCounts();
@@ -242,7 +243,7 @@
    else{warnings.push(raw.trim());if(pallets!=null)pendingPallets=pallets}
   }
   flush();
-  if(pendingPallets!=null)warnings.push(pendingPallets+" pallets without a part number");
+  if(pendingPallets!=null)warnings.push(palletLabel(pendingPallets)+" without a part number");
   if(!rows.length)throw Error("No part numbers were found. Paste part numbers with their quantities below or beside them.");
   if(rows.length>100)throw Error("Import no more than 100 rows at a time.");
   for(const row of rows)if(row.un.length>80||row.description.length>2000)throw Error("A pasted row is too long for the BOL.");
