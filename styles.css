@@ -1463,6 +1463,7 @@ html[data-theme="dark"] .chain-saved-art,body.dark-theme .chain-saved-art{color:
 
 .card .card-pallet{position:absolute;left:7px;bottom:5px;margin:0;font-size:calc(1em - 2pt)!important;font-weight:400!important;line-height:1;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(50% - 25px)}
 .card .card-pallet-count:after{content:" Pallets";font-weight:400}
+.card .card-pallet-count.singular:after{content:" Pallet"}
 .card.has-dock .card-topline{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:baseline;gap:6px}
 .card .card-topline .card-dock{margin:0;font-size:calc(1em - 2pt)!important;font-weight:400!important;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;text-align:center;color:var(--muted)}
 .card.has-dock .card-topline .card-status{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;justify-self:start}

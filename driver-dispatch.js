@@ -324,7 +324,7 @@
         [job.origin,job.origin_dock],[job.stop1],[job.stop2],[job.stop3],[job.stop4],[job.destination,job.destination_dock]
       ].filter(([location])=>location).map(([location,dock])=>dock?location+" dock "+dock:location);
       card.append(heading,element("p",route.join(" → "),"route"),
-        element("p",job.pallets+" pallets","detail"));
+        element("p",job.pallets+(Number(job.pallets)===1?" pallet":" pallets"),"detail"));
       if(job.urgent)card.append(element("p","Urgent","urgent"));
       if(job.notes)card.append(element("p",job.notes,"notes"));
 
