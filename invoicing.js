@@ -100,7 +100,7 @@ if(typeof document==='undefined')return;
  const message=s=>{$('invoiceMsg').textContent=s;};
  const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function invalidate(){revision++;result=null;$('invoiceResults').replaceChildren();$('invoiceExport').disabled=true;}
- function setBusy(v){busy=v;['invoiceChoose','invoiceRead','invoiceUninvoiced','invoiceCheck','invoiceParse','invoiceAdd','invoiceFile','invoiceText','invoiceStart','invoiceEnd','invoiceNumber'].forEach(id=>$(id).disabled=v);$('invoiceRows').querySelectorAll('input,select,button').forEach(n=>n.disabled=v);$('invoiceDrivers').querySelectorAll('input').forEach(n=>n.disabled=v);}
+ function setBusy(v){busy=v;['invoiceChoose','invoiceRead','invoiceUninvoiced','invoiceCheck','invoiceParse','invoiceAdd','invoiceFile','invoiceText','invoiceStart','invoiceEnd','invoiceNumber','invoiceDone'].forEach(id=>$(id).disabled=v);$('invoiceRows').querySelectorAll('input,select,button').forEach(n=>n.disabled=v);$('invoiceDrivers').querySelectorAll('input').forEach(n=>n.disabled=v);}
  function renderRows(){
  $('invoiceRows').innerHTML=rows.map((r,i)=>`<tr><td><input type="date" aria-label="Billed date ${i+1}" data-row="${i}" data-field="date" value="${escape(r.date)}"></td><td><select aria-label="Driver ${i+1}" data-row="${i}" data-field="driver"><option value="">Select driver</option>${drivers.map(d=>`<option value="${escape(d.name)}" ${d.name===r.driver?'selected':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</option>`).join('')}</select></td><td class="invoice-source">${escape(r.source)}</td><td><button type="button" data-remove="${i}" aria-label="Remove billed row ${i+1}">×</button></td></tr>`).join('');
  }
@@ -122,7 +122,7 @@ if(typeof document==='undefined')return;
  $('invoiceModal').classList.remove('hidden');if(busy)return;message('Loading drivers…');
  try{const r=await sb.from('transfer_drivers').select('name,full_name,is_active,job_type').neq('name','Planning').order('name');if(r.error)throw r.error;drivers=r.data||[];const checked=new Set([...$('invoiceDrivers').querySelectorAll('input:checked')].map(el=>el.value));$('invoiceDrivers').innerHTML=drivers.map(d=>`<label><input type="checkbox" value="${escape(d.name)}" ${checked.has(d.name)?'checked':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</label>`).join('');renderRows();message('Upload an invoice to begin.');}catch(e){message('Could not load drivers: '+e.message);}
  };
- const close=()=>{if(!busy)$('invoiceModal').classList.add('hidden');};$('invoiceClose').onclick=close;$('invoiceModal').addEventListener('click',e=>{if(e.target===$('invoiceModal'))close();});
+ const close=()=>{if(!busy)$('invoiceModal').classList.add('hidden');};$('invoiceClose').onclick=close;$('invoiceDone').onclick=close;$('invoiceModal').addEventListener('click',e=>{if(e.target===$('invoiceModal'))close();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
  const scriptPromises=new Map();function script(url,test){if(test())return Promise.resolve();if(!scriptPromises.has(url)){scriptPromises.set(url,new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=url;s.onload=()=>test()?resolve():reject(new Error('Reader did not load'));s.onerror=()=>reject(new Error('Could not download the invoice reader. Check your connection and retry.'));document.head.append(s);}).catch(e=>{scriptPromises.delete(url);throw e;}));}return scriptPromises.get(url);}
  async function readerPdf(){if(!window.invoicePdf)window.invoicePdf=import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs').catch(e=>{window.invoicePdf=null;throw e;});const p=await window.invoicePdf;p.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';return p;}
@@ -169,19 +169,28 @@ if(typeof document==='undefined')return;
  }
  const reviewChoices=['Approve','Hold','Reject'];
  function resultTable(title,list,review=false){
- const columns=review?reviewChoices.map(choice=>`<th scope="col" class="invoice-review-choice">${choice}</th>`).join(''):'';
+ const columns=review?reviewChoices.map(choice=>`<th scope="col" class="invoice-review-choice">${choice}<br><button type="button" data-review-all="${choice}" aria-label="Select all ${choice}">Select all</button></th>`).join(''):'';
  const checks=(row,index)=>review?reviewChoices.map(choice=>`<td class="invoice-review-choice"><input type="checkbox" data-review-row="${index}" value="${choice}" aria-label="${escape(choice+' '+(row.driver||'unknown driver')+' '+(row.date||'undated row')+' (row '+(index+1)+')')}"></td>`).join(''):'';
  return `<h3>${escape(title)} (${list.length})</h3>`+(list.length
   ?`<div class="invoice-scroll"><table class="invoice-table"><thead><tr><th>Date</th><th>Driver</th><th>Scheduled work</th><th>Scheduled hrs</th><th>Downtime hrs</th><th>Billable hrs</th><th>Result</th>${columns}</tr></thead><tbody>${list.map((r,index)=>`<tr><td>${escape(r.date||'Unknown')}</td><td>${escape(r.driver||'Unknown')}</td><td>${escape(r.workType||"—")}</td><td>${r.scheduled.toFixed(2)}</td><td>${r.down.toFixed(2)}</td><td>${r.billable.toFixed(2)}</td><td>${resultIcon(r)}</td>${checks(r,index)}</tr>`).join('')}</tbody></table></div>`:'<p>None</p>');
  }
- $('invoiceResults').addEventListener('change',event=>{
- const choice=event.target;
+ function applyReviewChoice(choice){
  const row=result?.reviewRows[choice.dataset.reviewRow];
  if(!row||!reviewChoices.includes(choice.value))return;
  row.reviewDecision=choice.checked?choice.value:'';
  if(choice.checked){
   choice.closest('tr').querySelectorAll('[data-review-row]').forEach(input=>{if(input!==choice)input.checked=false;});
  }
+ }
+ $('invoiceResults').addEventListener('change',event=>applyReviewChoice(event.target));
+ $('invoiceResults').addEventListener('click',event=>{
+ const button=event.target.closest('[data-review-all]');
+ if(!button||busy||!reviewChoices.includes(button.dataset.reviewAll))return;
+ button.closest('table').querySelectorAll('[data-review-row]').forEach(choice=>{
+  if(choice.value!==button.dataset.reviewAll)return;
+  choice.checked=true;
+  applyReviewChoice(choice);
+ });
  });
  $('invoiceCheck').onclick=async()=>{
  const start=$('invoiceStart').value,end=$('invoiceEnd').value,selected=[...$('invoiceDrivers').querySelectorAll('input:checked')].map(el=>el.value);
