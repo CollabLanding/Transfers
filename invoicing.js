@@ -39,12 +39,11 @@ const dayKey = (driver, date) => JSON.stringify([driver, date]);
 const scheduleColumns = 'driver_name,schedule_date,start_time,end_time';
 function scheduledWork(shift,workDays,jobTypes){
  if(!hours(shift,[]).scheduled)return '';
- const work=workDays.get(dayKey(shift.driver_name,shift.schedule_date));
- if(work)return work;
+ // Activity blocks describe portions of a shift. The assigned job type describes the shift.
  const type=jobTypes.get(shift.driver_name);
- if(type==='Terminal Truck')return 'Terminal Truck (profile)';
- if(type==='Shuttle'||type==='Shuttle Transfers')return 'Shuttle Transfers (profile)';
- return '';
+ if(type==='Terminal Truck')return 'Terminal Truck';
+ if(type==='Shuttle'||type==='Shuttle Transfers')return 'Shuttle Transfers';
+ return workDays.get(dayKey(shift.driver_name,shift.schedule_date))||'';
 }
 function uninvoicedDays(schedules,marks){
  const checked=new Set(marks.filter(mark=>mark.is_invoiced).map(mark=>dayKey(mark.driver_name,mark.schedule_date)));
@@ -60,7 +59,7 @@ function compare(rows,schedules,gaps,selected,start,end,workDays=new Map(),jobTy
  else if(h.down){status='Verified';reason='Shift found; review downtime deduction';}
  const workType=scheduledWork(s,workDays,jobTypes);
  const chargedWork=invoiceWork(r.source);
- if(status==='Verified'&&chargedWork&&workType!==chargedWork&&workType!==chargedWork+' (profile)'){
+ if(status==='Verified'&&chargedWork&&workType!==chargedWork){
   status='Needs review';
   reason='Invoice lists '+chargedWork+'. Scheduled work: '+(workType||'unknown');
  }
