@@ -13,10 +13,15 @@ function matchDriver(text,drivers){
  const candidates=drivers.filter(d=>[d.name,d.full_name].some(n=>has(query,norm(n))||has(query,norm(n).split(' ')[0])));
  return candidates.length===1?candidates[0].name:'';
 }
+function invoiceWork(text){
+ const yard=/\byard\b|\bterminal truck\b/i.test(text);
+ const shuttle=/\btransportation\b|\bshuttle transfers?\b/i.test(text);
+ return yard===shuttle?'':yard?'Terminal Truck':'Shuttle Transfers';
+}
 function parse(text,drivers){
  const lines=String(text).replace(/\r/g,'').split('\n');const rows=[];let current=null;
  for(const raw of lines){const line=raw.trim();if(!line)continue;const ds=dates(line);
-  if(ds.length){for(let i=0;i<ds.length;i++){const source=line.slice(ds[i].index,i+1<ds.length?ds[i+1].index:undefined);current={date:ds[i].date,driver:'',source};rows.push(current);}}
+  if(ds.length){for(let i=0;i<ds.length;i++){const source=line.slice(i===0&&invoiceWork(line.slice(0,ds[0].index))?0:ds[i].index,i+1<ds.length?ds[i+1].index:undefined);current={date:ds[i].date,driver:'',source};rows.push(current);}}
   else if((/\b\d{1,2}[/.\-][a-z0-9]{1,2}[/.\-]\d{2,4}\b/i.test(line)||(/(?:DAILY\s+(?:SHUTTLE|YARD)|TRANSPORTATION SERVICE)/i.test(line)&&(!current||matchDriver(current.source,drivers))))){current={date:'',driver:'',source:line};rows.push(current);}
   else if(current&&!/^(?:subtotal|total|balance|amount due|invoice|page \d|terms|payment)/i.test(line)&&current.source.length<1500){current.source+=' '+line;}
  }
@@ -37,8 +42,8 @@ function scheduledWork(shift,workDays,jobTypes){
  const work=workDays.get(dayKey(shift.driver_name,shift.schedule_date));
  if(work)return work;
  const type=jobTypes.get(shift.driver_name);
- if(type==='Terminal Truck')return 'Yard Shuttle (profile)';
- if(type==='Shuttle')return 'Transportation (profile)';
+ if(type==='Terminal Truck')return 'Terminal Truck (profile)';
+ if(type==='Shuttle'||type==='Shuttle Transfers')return 'Shuttle Transfers (profile)';
  return '';
 }
 function uninvoicedDays(schedules,marks){
@@ -54,8 +59,7 @@ function compare(rows,schedules,gaps,selected,start,end,workDays=new Map(),jobTy
  else if(!h.billable){status='Unverified';reason=h.scheduled?'Entire shift is downtime':'No working shift recorded';}
  else if(h.down){status='Verified';reason='Shift found; review downtime deduction';}
  const workType=scheduledWork(s,workDays,jobTypes);
- const yard=/\byard\b/i.test(r.source),transportation=/\btransportation\b/i.test(r.source);
- const chargedWork=yard===transportation?'':yard?'Yard Shuttle':'Transportation';
+ const chargedWork=invoiceWork(r.source);
  if(status==='Verified'&&chargedWork&&workType!==chargedWork&&workType!==chargedWork+' (profile)'){
   status='Needs review';
   reason='Invoice lists '+chargedWork+'. Scheduled work: '+(workType||'unknown');
@@ -122,7 +126,23 @@ if(typeof document==='undefined')return;
  $('invoiceModal').classList.remove('hidden');if(busy)return;message('Loading drivers…');
  try{const r=await sb.from('transfer_drivers').select('name,full_name,is_active,job_type').neq('name','Planning').order('name');if(r.error)throw r.error;drivers=r.data||[];const checked=new Set([...$('invoiceDrivers').querySelectorAll('input:checked')].map(el=>el.value));$('invoiceDrivers').innerHTML=drivers.map(d=>`<label><input type="checkbox" value="${escape(d.name)}" ${checked.has(d.name)?'checked':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</label>`).join('');renderRows();message('Upload an invoice to begin.');}catch(e){message('Could not load drivers: '+e.message);}
  };
- const close=()=>{if(!busy)$('invoiceModal').classList.add('hidden');};$('invoiceClose').onclick=close;$('invoiceDone').onclick=close;$('invoiceModal').addEventListener('click',e=>{if(e.target===$('invoiceModal'))close();});
+ const close=()=>{if(!busy)$('invoiceModal').classList.add('hidden');};$('invoiceClose').onclick=close;$('invoiceDone').onclick=async()=>{
+ if(busy)return;
+ const approved=(result?.reviewRows||[]).filter(row=>row.reviewDecision==='Approve');
+ if(!approved.length){close();return;}
+ if(approved.some(row=>!row.driver||!row.date||!row.scheduled)){
+  message('An approved row has no matching scheduled shift. Correct the driver or date and rerun the check, or choose Hold or Reject.');
+  return;
+ }
+ const token=revision;
+ setBusy(true);
+ message('Saving approved dates…');
+ try{
+  await markInvoiced(approved);
+  if(token===revision)$('invoiceModal').classList.add('hidden');
+ }catch(error){if(token===revision)message(error.message);}
+ finally{setBusy(false);}
+ };$('invoiceModal').addEventListener('click',e=>{if(e.target===$('invoiceModal'))close();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
  const scriptPromises=new Map();function script(url,test){if(test())return Promise.resolve();if(!scriptPromises.has(url)){scriptPromises.set(url,new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=url;s.onload=()=>test()?resolve():reject(new Error('Reader did not load'));s.onerror=()=>reject(new Error('Could not download the invoice reader. Check your connection and retry.'));document.head.append(s);}).catch(e=>{scriptPromises.delete(url);throw e;}));}return scriptPromises.get(url);}
  async function readerPdf(){if(!window.invoicePdf)window.invoicePdf=import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs').catch(e=>{window.invoicePdf=null;throw e;});const p=await window.invoicePdf;p.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';return p;}
@@ -143,8 +163,8 @@ if(typeof document==='undefined')return;
  if(!text.trim())throw new Error('No text was recognized. Try a clearer image or paste invoice text below.');if(token===revision)acceptText(text);
  }catch(e){if(token===revision)message('Could not read invoice: '+e.message);}finally{if(worker)await worker.terminate().catch(()=>{});if(pdf)await pdf.destroy().catch(()=>{});setBusy(false);}
  };
- async function markVerifiedInvoiced(comparison){
- const matches=[...new Map(comparison.billed.filter(r=>r.status==='Verified').map(r=>[r.driver+'|'+r.date,{driver_name:r.driver,schedule_date:r.date,is_invoiced:true,source:'Invoice',invoice_number:$('invoiceNumber').value.trim()}])).values()];
+ async function markInvoiced(billedRows){
+ const matches=[...new Map(billedRows.map(r=>[dayKey(r.driver,r.date),{driver_name:r.driver,schedule_date:r.date,is_invoiced:true,source:'Invoice',invoice_number:$('invoiceNumber').value.trim()}])).values()];
  if(!matches.length)return 0;
  const response=await sb.from('driver_invoice_marks').upsert(matches,{onConflict:'driver_name,schedule_date'}).select('driver_name,schedule_date');
  if(response.error)throw new Error('Dates checked, but invoice marks could not be saved: '+response.error.message);
@@ -205,12 +225,12 @@ if(typeof document==='undefined')return;
  const workDays=new Map();
  for(const slot of workSlots){
   const key=dayKey(slot.driver,slot.scheduled_date);
-  const type=slot.status==='Yard Moves'?'Yard Shuttle':'Transportation';
+  const type=slot.status==='Yard Moves'?'Terminal Truck':'Shuttle Transfers';
   const existing=workDays.get(key);
-  workDays.set(key,existing&&existing!==type?'Yard Shuttle / Transportation':type);
+  workDays.set(key,existing&&existing!==type?'Terminal Truck / Shuttle Transfers':type);
  }
  const jobTypes=new Map(drivers.map(driver=>[driver.name,driver.job_type]));
- result=compare(rows,schedules,gaps,selected,start,end,workDays,jobTypes);result.reviewRows=result.billed.filter(r=>r.status==='Needs review');$('invoiceResults').innerHTML=resultTable('Verified dates',result.billed.filter(r=>r.status==='Verified'))+resultTable('Unverified dates',result.billed.filter(r=>r.status==='Unverified'))+resultTable('Needs review',result.reviewRows,true)+resultTable('Scheduled dates not billed',result.missing);$('invoiceExport').disabled=false;const marked=await markVerifiedInvoiced(result);message('Comparison complete. '+marked+' matched dates marked Invoiced. Review downtime before approving payment.');}catch(e){message('Could not verify invoice: '+e.message);}finally{setBusy(false);}
+ result=compare(rows,schedules,gaps,selected,start,end,workDays,jobTypes);result.reviewRows=result.billed.filter(r=>r.status==='Needs review');$('invoiceResults').innerHTML=resultTable('Verified dates',result.billed.filter(r=>r.status==='Verified'))+resultTable('Unverified dates',result.billed.filter(r=>r.status==='Unverified'))+resultTable('Needs review',result.reviewRows,true)+resultTable('Scheduled dates not billed',result.missing);$('invoiceExport').disabled=false;const marked=await markInvoiced(result.billed.filter(r=>r.status==='Verified'));message('Comparison complete. '+marked+' matched dates marked Invoiced. Review downtime before approving payment.');}catch(e){message('Could not verify invoice: '+e.message);}finally{setBusy(false);}
  };
  $('invoiceUninvoiced').onclick=async()=>{
  let start=$('invoiceStart').value,end=$('invoiceEnd').value;
