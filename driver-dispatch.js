@@ -295,6 +295,37 @@
     return node;
   }
 
+  const locationDialog=get("driverLocationDialog");
+  const locationDetails=get("driverLocationDetails");
+  let locationRequest=0;
+
+  function locationButton(job,name,dock){
+    return button(dock?name+" dock "+dock:name,
+      ()=>openLocation(job,name),"driver-location-link",{readOnly:true});
+  }
+
+  async function openLocation(job,name){
+    const token=++locationRequest;
+    get("driverLocationTitle").textContent=name;
+    locationDetails.textContent="Loading location details…";
+    locationDialog.showModal();
+    const args={p_move_id:job.id,p_location:name};
+    if(preview)args.p_preview_slot=previewSlot.value;
+    const {data,error}=await sb.rpc("get_driver_location_details",args);
+    if(token!==locationRequest||!locationDialog.open)return;
+    if(error){locationDetails.textContent="Could not load location details.";return}
+    const locality=[data?.city,data?.state].filter(Boolean).join(", ");
+    const fields=[
+      ["Address",[data?.address,locality].filter(Boolean).join("\n")],
+      ["Contact",data?.contact_name],
+      ["Phone",data?.contact_number]
+    ].filter(([,value])=>value);
+    if(!fields.length){locationDetails.textContent="No address or contact details are saved for this location.";return}
+    const list=element("dl","");
+    for(const [label,value] of fields)list.append(element("dt",label),element("dd",value));
+    locationDetails.replaceChildren(list);
+  }
+
   function render(data){
     const serialized=JSON.stringify(data);
     if(serialized===previous)return;
@@ -322,8 +353,13 @@
         element("span",job.status,"job-status"));
       const route=[
         [job.origin,job.origin_dock],[job.stop1],[job.stop2],[job.stop3],[job.stop4],[job.destination,job.destination_dock]
-      ].filter(([location])=>location).map(([location,dock])=>dock?location+" dock "+dock:location);
-      card.append(heading,element("p",route.join(" → "),"route"),
+      ].filter(([location])=>location);
+      const routeLine=element("p","","route");
+      route.forEach(([name,dock],index)=>{
+        if(index)routeLine.append(" → ");
+        routeLine.append(locationButton(job,name,dock));
+      });
+      card.append(heading,routeLine,
         element("p",job.pallets+(Number(job.pallets)===1?" pallet":" pallets"),"detail"));
       if(job.urgent)card.append(element("p","Urgent","urgent"));
       if(job.notes)card.append(element("p",job.notes,"notes"));
@@ -345,7 +381,9 @@
           const row=element("li","");
           const pickup=type==="Pickup";
           const label=final?"Final drop":type||"Stop "+(index+1);
-          row.append(element("span",label+" · "+stop));
+          const stopLabel=element("span",label+" · ");
+          if(stop)stopLabel.append(locationButton(job,stop));
+          row.append(stopLabel);
           if(!done&&index===completed){
             if(inTransitThisLeg)row.append(element("span","In Transit","detail"));
             else if(onSiteThisLeg)row.append(element("span","On Site","detail"));
