@@ -409,7 +409,7 @@ function makeCard(x,visualTop=null,visualHeight=null,stacked=false){
  let b=document.createElement("div");b.setAttribute("role","button");b.tabIndex=0;
  b.className="card "+statusClass(x.order_status)+(x.urgent?" urgent":"")+(stacked?" visually-stacked":"");b.draggable=true;b.dataset.id=x.id;if(deadlines.length)b.classList.add("has-deadlines");
  b.style.top=(Number.isFinite(visualTop)?visualTop:cardBaseTopPx(x))+"px";
- b.style.height=(Number.isFinite(visualHeight)?visualHeight:cardHeightPx(x))+"px";
+ b.style.height=((Number.isFinite(visualHeight)?visualHeight:cardHeightPx(x))-1)+"px";
  b.innerHTML=(x.urgent?'<span class="urgent-tape" aria-hidden="true"></span>':'')+
    '<span class="card-topline"><span class="card-status">'+esc(transferStatusLabel(x))+'</span>'+'<span class="card-move">Move #'+esc(x.move_number??"—")+'</span></span>'+
    '<small class="card-route">'+route.map(([location,dock])=>esc(compactLocation(location))+(dock==null?"":'<sup class="card-route-dock" aria-label="Dock '+esc(dock)+'">'+esc(dock)+'</sup>')).join(" → ")+'</small>'+
@@ -466,7 +466,7 @@ function beginTransferResize(e,x,b,edge){
  };
  const paint=()=>{
    b.style.top=(((nextStart-GRID_START)/15)*PX15)+"px";
-   b.style.height=Math.max(22,(nextDuration/15)*PX15)+"px";
+   b.style.height=(Math.max(22,(nextDuration/15)*PX15)-1)+"px";
    b.dataset.resizeLabel=fmt(minToTime(nextStart))+" · "+durationLabel(nextDuration);
    syncResizeForm(x.id,nextStart,nextDuration);window.TransferEditors?.render();boxLinks.previewResize('job:'+x.id,nextStart+nextDuration,nextStart)
  };

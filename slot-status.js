@@ -39,7 +39,7 @@ window.createSlotStatuses = function ({sb, grid, getDate, getUser, report, start
         });
         block.addEventListener('dragend', ()=>{endMove();window.stopTransferAutoScroll?.()});
         block.style.top = ((row.start_minutes - start) / 15 * getPx()) + 'px';
-        block.style.height = ((row.end_minutes - row.start_minutes) / 15 * getPx()) + 'px';
+        block.style.height = ((row.end_minutes - row.start_minutes) / 15 * getPx() - 1) + 'px';
         block.title = displayStatus(row) + ': ' + time(row.start_minutes) + ' – ' + time(row.end_minutes);
         const label = document.createElement('span'); label.className = 'slot-status-label'; label.textContent = displayStatus(row);
         block.append(label);
@@ -111,7 +111,7 @@ window.createSlotStatuses = function ({sb, grid, getDate, getUser, report, start
       const raw=start+Math.round((ev.clientY-lane.getBoundingClientRect().top)/getPx())*15;
       if(edge==='top'){const bounds=getLinks?.().resizeBounds('status:'+row.id)||{minStart:start,maxStart:end};begin=Math.max(start,bounds.minStart,Math.min(finish-30,bounds.maxStart,raw));}
       else {const bounds=getLinks?.().resizeBounds('status:'+row.id)||{minEnd:start,maxEnd:end};finish=Math.min(end,bounds.maxEnd,Math.max(begin+30,bounds.minEnd,raw));}
-      block.style.top=((begin-start)/15*getPx())+'px';block.style.height=((finish-begin)/15*getPx())+'px';remove.style.top=((begin-start)/15*getPx()+1)+'px';
+      block.style.top=((begin-start)/15*getPx())+'px';block.style.height=((finish-begin)/15*getPx()-1)+'px';remove.style.top=((begin-start)/15*getPx()+1)+'px';
       block.querySelector('.slot-status-label').textContent=displayStatus(row)+' · '+time(begin)+' – '+time(finish);
       block.classList.toggle('is-blocked',!getLinks&&overlap({...row,start_minutes:begin,end_minutes:finish},row.id));
       getLinks?.().previewResize('status:'+row.id,finish,begin);
