@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-title" content="Driver Transfers">
   <link rel="manifest" href="driver-transfers.webmanifest">
   <link rel="apple-touch-icon" href="driver-transfers-192.png">
-  <link rel="stylesheet" href="driver-dispatch.css?v=20261208-driver-team-room">
+  <link rel="stylesheet" href="driver-dispatch.css?v=20261210-location-details">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script defer src="driver-dispatch.js?v=20261209-pallet-grammar"></script>
+  <script defer src="driver-dispatch.js?v=20261210-location-details"></script>
 </head>
 <body>
   <main>
@@ -49,6 +49,11 @@
     </form>
     <section id="driverJobs" aria-label="Today’s schedule"></section>
   </main>
+  <dialog id="driverLocationDialog" aria-labelledby="driverLocationTitle">
+    <h2 id="driverLocationTitle"></h2>
+    <div id="driverLocationDetails" aria-live="polite"></div>
+    <form method="dialog"><button type="submit">Close</button></form>
+  </dialog>
   <dialog id="dispatchMessage" aria-labelledby="driverMessagesTitle">
     <div class="job-heading">
       <h2 id="driverMessagesTitle">Messages</h2>

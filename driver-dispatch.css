@@ -120,3 +120,18 @@ html[data-driver-preview] .actions button:disabled { cursor: default; }
   font-size:11px;line-height:1;font-weight:800;
 }
 .driver-message-unread[hidden]{display:none}
+
+.driver-location-link {
+  min-height: 32px;
+  max-width: 100%;
+  padding: .2rem .15rem;
+  border: 0;
+  background: transparent;
+  color: #a8daff;
+  text-decoration: underline;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#driverLocationDetails { margin: .75rem 0; overflow-wrap: anywhere; }
+#driverLocationDetails dt { font-weight: 650; }
+#driverLocationDetails dd { margin: 0 0 .65rem; white-space: pre-line; }
