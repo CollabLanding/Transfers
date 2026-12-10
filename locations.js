@@ -32,6 +32,7 @@
     title:$("locationTitle")
   };
   let user=null,profile=null,locations=[],channel=null;
+  let saving=false,loadRequest=0;
 
   function userName(){
     return profile?.display_name||user?.user_metadata?.display_name||user?.email?.split("@")[0]||"User";
@@ -108,7 +109,8 @@
     else E.select.value="";
     setDetails(locations.find(row=>row.name===E.select.value)||null);
   }
-  async function load(preserveName=null){
+  async function load(preserveName=null,{quiet=false}={}){
+    const request=++loadRequest;
     const keepName=preserveName??E.select.value;
     if(!live){
       loadLocal();
@@ -117,9 +119,11 @@
       E.email.textContent="Local preview mode";
       return;
     }
-    show("Loading locations…");
+    if(!quiet)show("Loading locations…");
     const r=await sb.from("transfer_locations").select("name,created_by,created_by_name,created_at,address,city,state,contact_name,contact_number").order("name");
+    if(request!==loadRequest||saving)return;
     if(r.error){
+      if(quiet)return;
       locations=[];
       renderSelect();
       show("Could not load locations: "+r.error.message,"error");
@@ -137,10 +141,11 @@
       contact_number:row.contact_number||""
     })).filter(row=>row.name);
     renderSelect(keepName);
-    show("");
+    if(!quiet)show("");
   }
 
   async function save(){
+    if(saving)return;
     const oldName=E.original.value.trim();
     const newName=E.name.value.trim();
     const newAddress=E.address.value.trim();
@@ -186,71 +191,28 @@
       return;
     }
 
-    const renamed=await sb.from("transfer_locations")
-      .update({name:newName,address:newAddress||null,city:newCity||null,state:newState||null,contact_name:newContactName||null,contact_number:newContactNumber||null})
-      .eq("name",oldName)
-      .select("name,created_by,created_by_name,created_at,address,city,state,contact_name,contact_number")
-      .single();
-
-    if(renamed.error){
+    saving=true;
+    loadRequest++;
+    try{
+      const {data,error}=await sb.rpc("save_transfer_location",{
+        p_original:oldName,p_name:newName,p_address:newAddress||null,p_city:newCity||null,
+        p_state:newState||null,p_contact_name:newContactName||null,p_contact_number:newContactNumber||null
+      });
+      if(error)throw error;
+      locations=locations.filter(row=>row.name!==oldName&&row.name!==newName);
+      locations.push(data);
+      locations.sort((a,b)=>a.name.localeCompare(b.name));
+      renderSelect(newName);
+      show("Location updated.","ok");
+    }catch(error){
+      show("Could not update location: "+(error.message||"Please try again."),"error");
+    }finally{
+      saving=false;
       E.save.disabled=false;
       E.del.disabled=false;
-      show("Could not update location: "+renamed.error.message,"error");
-      return;
     }
-
-    if(oldName!==newName){
-      const originUpdate=await sb.from("transfers")
-        .update({origin:newName,updated_at:new Date().toISOString()})
-        .eq("origin",oldName);
-
-      if(originUpdate.error){
-        await sb.from("transfer_locations").update({
-          name:oldName,
-          address:existing?.address||null,
-          city:existing?.city||null,
-          state:existing?.state||null,
-          contact_name:existing?.contact_name||null,
-          contact_number:existing?.contact_number||null
-        }).eq("name",newName);
-        E.save.disabled=false;
-        E.del.disabled=false;
-        show("Location saved, but existing transfer origins could not be updated: "+originUpdate.error.message,"error");
-        await load();
-        return;
-      }
-
-      const destinationUpdate=await sb.from("transfers")
-        .update({destination:newName,updated_at:new Date().toISOString()})
-        .eq("destination",oldName);
-
-      if(destinationUpdate.error){
-        await sb.from("transfers").update({origin:oldName,updated_at:new Date().toISOString()}).eq("origin",newName);
-        await sb.from("transfer_locations").update({
-          name:oldName,
-          address:existing?.address||null,
-          city:existing?.city||null,
-          state:existing?.state||null,
-          contact_name:existing?.contact_name||null,
-          contact_number:existing?.contact_number||null
-        }).eq("name",newName);
-        E.save.disabled=false;
-        E.del.disabled=false;
-        show("Location saved, but existing transfer destinations could not be updated: "+destinationUpdate.error.message,"error");
-        await load();
-        return;
-      }
-    }
-
-    const row=renamed.data||{...existing,name:newName,address:newAddress,city:newCity,state:newState,contact_name:newContactName,contact_number:newContactNumber};
-    locations=locations.filter(x=>x.name!==oldName&&x.name!==newName);
-    locations.push(row);
-    locations.sort((a,b)=>a.name.localeCompare(b.name));
-    renderSelect(newName);
-    E.save.disabled=false;
-    E.del.disabled=false;
-    show("Location updated.","ok");
   }
+
   async function remove(){
     const name=E.original.value.trim();
     if(!name)return;
@@ -314,7 +276,7 @@
     if(!live)return;
     if(channel)sb.removeChannel(channel);
     channel=sb.channel("locations-management")
-      .on("postgres_changes",{event:"*",schema:"public",table:"transfer_locations"},()=>load(E.select.value))
+      .on("postgres_changes",{event:"*",schema:"public",table:"transfer_locations"},()=>{if(!saving)load(null,{quiet:true})})
       .subscribe();
   }
 
