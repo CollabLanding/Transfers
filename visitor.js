@@ -79,7 +79,7 @@ function makeCard(x,top,height,stacked){
  const route=[x.origin,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4,x.destination].filter(Boolean).map(compactLocation).join(" → ");
  const routeLabel=x.dock_number!=null&&!dockInHeader?[route,"Dock "+x.dock_number].filter(Boolean).join(" · "):route;
  const b=document.createElement("article");b.className="card status-"+String(x.order_status||"Planned").toLowerCase().replace(/\s+/g,"-")+(x.urgent?" urgent":"")+(stacked?" visually-stacked":"")+(dockInHeader?" has-dock":"");
- b.style.top=top+"px";b.style.height=height+"px";
+ b.style.top=top+"px";b.style.height=(height-1)+"px";
  const deadlineText=(d,t)=>[d?new Date(d+"T12:00:00").toLocaleDateString(undefined,{month:"numeric",day:"numeric"}):"",t?fmt(t):""].filter(Boolean).join(" ");
  const deadlines=[["PU",deadlineText(x.pickup_by_date,x.pickup_by_time)],["DL",deadlineText(x.deliver_by_date,x.deliver_by_time)]].filter(([,s])=>s);
  if(deadlines.length)b.classList.add("has-deadlines");
@@ -98,7 +98,7 @@ function render(data){
  for(const driver of drivers){
  const lane=document.createElement("div");lane.className="lane";lane.style.height=GRID_HEIGHT+"px";applyDriverScheduleOverlay(lane,driver,data.date);
  for(let m=GRID_START;m<=GRID_END;m+=15){const line=document.createElement("div");line.className="schedule-grid-line"+(m%60===0?" hour":m%30===0?" half":" quarter");line.style.top=(m-GRID_START)/15*PX15+"px";lane.append(line)}
- for(const s of (data.statuses||[]).filter(s=>s.driver===driver)){const b=document.createElement("div");b.className="slot-status-block slot-status-"+types.indexOf(s.status)+(s.notes?" has-notes":"");b.style.top=(s.start_minutes-GRID_START)/15*PX15+"px";b.style.height=(s.end_minutes-s.start_minutes)/15*PX15+"px";b.innerHTML='<span class="slot-status-label">'+esc(s.status==="Custom"?s.custom_title||"Custom":s.status)+'</span>'+(s.notes?'<span class="slot-status-note">'+esc(s.notes)+'</span>':"");b.title=[s.status,fmt(minToTime(s.start_minutes))+" – "+fmt(minToTime(s.end_minutes)),s.notes].filter(Boolean).join("\n");lane.append(b)}
+ for(const s of (data.statuses||[]).filter(s=>s.driver===driver)){const b=document.createElement("div");b.className="slot-status-block slot-status-"+types.indexOf(s.status)+(s.notes?" has-notes":"");b.style.top=(s.start_minutes-GRID_START)/15*PX15+"px";b.style.height=((s.end_minutes-s.start_minutes)/15*PX15-1)+"px";b.innerHTML='<span class="slot-status-label">'+esc(s.status==="Custom"?s.custom_title||"Custom":s.status)+'</span>'+(s.notes?'<span class="slot-status-note">'+esc(s.notes)+'</span>':"");b.title=[s.status,fmt(minToTime(s.start_minutes))+" – "+fmt(minToTime(s.end_minutes)),s.notes].filter(Boolean).join("\n");lane.append(b)}
  layoutLaneCards((data.transfers||[]).filter(x=>x.driver===driver&&timeToMin(x.scheduled_time)>=GRID_START&&timeToMin(x.scheduled_time)<GRID_END)).forEach(e=>lane.append(makeCard(e.x,e.top,e.height,e.stacked)));br.append(lane);
  }grid.append(br);wrap.scrollLeft=scroll.x;wrap.scrollTop=scroll.y;
 }
