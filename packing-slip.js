@@ -259,7 +259,7 @@
   return {rows,warnings};
  }
  const rowHasData=group=>[...group.querySelectorAll("input,textarea")].some(input=>input.type==="checkbox"?input.checked:Boolean(input.value.trim()));
- function addLoadImporter(section,table,head){
+ function addLoadImporter(section,table,head,accountId){
   const toggle=document.createElement("button");toggle.type="button";toggle.textContent="Paste Data";
   const upload=document.createElement("button");upload.type="button";upload.textContent="Upload File";
   const fileInput=document.createElement("input");
@@ -271,13 +271,27 @@
   let parsed=null,readVersion=0;
   const source=panel.querySelector(".bol-import-source"),message=panel.querySelector(".bol-import-message"),results=panel.querySelector(".bol-import-results"),applyButton=panel.querySelector(".bol-import-apply");
   const previewButton=panel.querySelector(".bol-import-preview");
+  const settings=window.TransferPageSettings;
+  const heightSetting="packingPasteHeight";
+  function openImport(){
+   const height=settings?.get(heightSetting,accountId)??150;
+   source.style.height=height+"px";
+   panel.hidden=false;
+  }
+  if(accountId&&settings){
+   new MutationObserver(()=>{
+    const height=Math.round(parseFloat(source.style.height));
+    if(height!==settings.get(heightSetting,accountId))settings.set(heightSetting,accountId,height);
+   }).observe(source,{attributes:true,attributeFilter:["style"]});
+  }
+
   const resetPreview=()=>{parsed=null;applyButton.disabled=true;results.replaceChildren();message.textContent=""};
   function cancelRead(){
    readVersion++;source.disabled=false;previewButton.disabled=false;panel.hidden=true;
   }
   toggle.onclick=()=>{
    if(!panel.hidden){cancelRead();return;}
-   panel.hidden=false;source.focus();
+   openImport();source.focus();
   };
   panel.querySelector(".bol-import-cancel").onclick=cancelRead;
   source.addEventListener("input",resetPreview);
@@ -294,7 +308,7 @@
    if(!file)return;
    const version=++readVersion;
    const isCurrent=()=>version===readVersion&&section.isConnected&&modal.open&&!panel.hidden;
-   panel.hidden=false;
+   openImport();
    resetPreview();
    source.value="";source.disabled=true;previewButton.disabled=true;
    message.textContent="Reading "+file.name+"…";
@@ -346,10 +360,14 @@
  }
  $("openPackingSlip").onclick=async()=>{
   const button=$("openPackingSlip");if(button.disabled)return;button.disabled=true;
-  let addressError="";
+  let addressError="",accountId=null;
   try{
    if(addressClient){
-    const result=await addressClient.from("transfer_locations").select("name,address,city,state");
+    const [result,session]=await Promise.all([
+     addressClient.from("transfer_locations").select("name,address,city,state"),
+     addressClient.auth.getSession().catch(()=>null)
+    ]);
+    accountId=session?.data?.session?.user?.id??null;
     if(result.error){locationAddresses=[];addressError="Location addresses could not load. You can enter them in the BOL."}
     else locationAddresses=result.data||[];
    }
@@ -377,7 +395,7 @@
    const content=existing.filter(line=>line.parts?.length);
    for(const line of content)addLine(line,table);
    while(table.querySelectorAll(".packing-line").length<14)addLine({},table);
-   addLoadImporter(section,table,head);
+   addLoadImporter(section,table,head,accountId);
    const actions=document.createElement("div");actions.className="bol-form-actions";
    const clear=document.createElement("button");clear.type="button";clear.textContent="Clear Form";
    clear.onclick=()=>{
