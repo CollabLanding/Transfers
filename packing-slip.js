@@ -200,10 +200,10 @@
   return {rows,warnings};
  }
  function parsePastedLoad(text){
-  if(text.length>20000)throw Error("Paste no more than 20,000 characters at a time.");
+  if(text.length>20000)throw Error("Import no more than 20,000 characters at a time.");
   if([...text.matchAll(/^(?:\d+(?:st|nd|rd|th)?\s+load|load\s*#?\s*\d+)\s*:?$/gim)].length>1)throw Error("Paste one load at a time into its matching stop.");
   const conversation=parseConversationLoad(text);if(conversation)return conversation;
-  const rows=[],warnings=[];let current=null,headings=0,pendingPallets=null;
+  const rows=[],warnings=[];let current=null,headings=0,pendingPallets=null,tableCounts=false;
   const checkedCount=value=>{
    const count=Number(value.replace(/,/g,""));
    if(!Number.isInteger(count)||count<1||count>999)throw Error("Pallet/skid counts must be whole numbers from 1 to 999.");
@@ -219,6 +219,14 @@
    let line=raw.trim();if(!line||/^\++$/.test(line))continue;
    if(/^(?:\d+(?:st|nd|rd|th)?\s+load|load\s*#?\s*\d+)\s*:?$/i.test(line)){
     headings++;if(headings>1)throw Error("Paste one load at a time into its matching stop.");continue;
+   }
+   if(/^(?:no\.\s*)?pallets\b.*(?:description|\bHM\b)/i.test(line)){
+    tableCounts=true;
+    continue;
+   }
+   if(tableCounts){
+    const freight=line.match(/^(\d{1,3})\s+([A-Z0-9]+(?:-[A-Z0-9]+)+)(?=\s|$)(.*)$/i);
+    if(freight)line=freight[2]+freight[3]+" "+freight[1]+" pallets";
    }
    let pallets=null;
    line=line.replace(/\b(\d[\d,]*(?:\.\d+)?)\s*(?:pallets?|skids?)\b|\b(?:pallets?|skids?)\b\s*[:=#]?\s*(\d[\d,]*(?:\.\d+)?)\b/gi,(_match,after,before)=>{
@@ -251,22 +259,53 @@
   return {rows,warnings};
  }
  const rowHasData=group=>[...group.querySelectorAll("input,textarea")].some(input=>input.type==="checkbox"?input.checked:Boolean(input.value.trim()));
- function addPasteImporter(section,table,head){
+ function addLoadImporter(section,table,head){
   const toggle=document.createElement("button");toggle.type="button";toggle.textContent="Paste Data";
+  const upload=document.createElement("button");upload.type="button";upload.textContent="Upload File";
+  const fileInput=document.createElement("input");
+  fileInput.type="file";fileInput.hidden=true;fileInput.tabIndex=-1;
+  fileInput.accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.txt,.tsv";
+  upload.onclick=()=>fileInput.click();
   const panel=document.createElement("div");panel.className="bol-import-panel";panel.hidden=true;
   panel.innerHTML='<label>Paste load details<textarea class="bol-import-source" rows="7" maxlength="20000" placeholder="Paste here"></textarea></label><div class="bol-import-actions"><button type="button" class="bol-import-preview">Preview Rows</button><label>Import mode<select class="bol-import-mode"><option value="append">Add to existing rows</option><option value="replace">Replace rows</option></select></label><button type="button" class="bol-import-apply" disabled>Use These Rows</button><button type="button" class="bol-import-cancel">Cancel</button></div><p class="bol-import-message" role="status"></p><div class="bol-import-results"></div>';
-  let parsed=null;
-  toggle.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden)panel.querySelector("textarea").focus()};
-  panel.querySelector(".bol-import-cancel").onclick=()=>{panel.hidden=true};
+  let parsed=null,readVersion=0;
   const source=panel.querySelector(".bol-import-source"),message=panel.querySelector(".bol-import-message"),results=panel.querySelector(".bol-import-results"),applyButton=panel.querySelector(".bol-import-apply");
-  source.addEventListener("input",()=>{parsed=null;applyButton.disabled=true;results.replaceChildren();message.textContent=""});
-  panel.querySelector(".bol-import-preview").onclick=()=>{
+  const previewButton=panel.querySelector(".bol-import-preview");
+  const resetPreview=()=>{parsed=null;applyButton.disabled=true;results.replaceChildren();message.textContent=""};
+  function cancelRead(){
+   readVersion++;source.disabled=false;previewButton.disabled=false;panel.hidden=true;
+  }
+  toggle.onclick=()=>{
+   if(!panel.hidden){cancelRead();return;}
+   panel.hidden=false;source.focus();
+  };
+  panel.querySelector(".bol-import-cancel").onclick=cancelRead;
+  source.addEventListener("input",resetPreview);
+  previewButton.onclick=()=>{
    try{
     parsed=parsePastedLoad(source.value);
-    results.innerHTML='<table><thead><tr><th>UN Number / Part number</th><th>Description</th><th>No. Pallets</th></tr></thead><tbody>'+parsed.rows.map(row=>'<tr><td>'+esc(row.un)+'</td><td>'+esc(row.description).replace(/\n/g,"<br>")+'</td><td>'+esc(row.pallets??(row.description?1:""))+'</td></tr>').join("")+'</tbody></table>';
+    results.innerHTML='<table><thead><tr><th>UN Number / Part number</th><th>Description</th><th>No. Pallets</th></tr></thead><tbody>'+parsed.rows.map(row=>'<tr><td>'+esc(row.un)+'</td><td>'+esc(row.description).replace(/\n/g,"<br>")+'</td><td>'+esc(row.pallets??"Enter count")+'</td></tr>').join("")+'</tbody></table>';
     message.textContent=parsed.rows.length+" rows found. Sheets use 2,000 per pallet, rounded up. Pallet/skid counts are preserved; counts remain editable."+(parsed.warnings.length?" Unmatched text: "+parsed.warnings.join(" | "):"");
     applyButton.disabled=false;
    }catch(e){parsed=null;applyButton.disabled=true;results.replaceChildren();message.textContent=e.message}
+  };
+  fileInput.onchange=async()=>{
+   const file=fileInput.files[0];fileInput.value="";
+   if(!file)return;
+   const version=++readVersion;
+   const isCurrent=()=>version===readVersion&&section.isConnected&&modal.open&&!panel.hidden;
+   panel.hidden=false;
+   resetPreview();
+   source.value="";source.disabled=true;previewButton.disabled=true;
+   message.textContent="Reading "+file.name+"…";
+   try{
+    const text=await window.PackingFileReader.read(file,progress=>{if(isCurrent())message.textContent=progress},isCurrent);
+    if(!isCurrent())return;
+    if(!text.trim())throw Error("No text was found in this file.");
+    source.value=text;
+    previewButton.onclick();
+   }catch(error){if(isCurrent())message.textContent="Could not import "+file.name+": "+error.message;}
+   finally{if(version===readVersion){source.disabled=false;previewButton.disabled=false;}}
   };
   applyButton.onclick=()=>{
    if(!parsed)return;
@@ -282,7 +321,7 @@
    panel.hidden=true;refresh();
    const inputs=table.querySelectorAll(".packing-count");inputs[replace?0:existing.length]?.focus();
   };
-  head.append(toggle);section.insertBefore(panel,section.querySelector(".bol-paper"));
+  head.append(toggle,upload,fileInput);section.insertBefore(panel,section.querySelector(".bol-paper"));
  }
 
  function populateAddresses(section,{from,to}){
@@ -338,7 +377,7 @@
    const content=existing.filter(line=>line.parts?.length);
    for(const line of content)addLine(line,table);
    while(table.querySelectorAll(".packing-line").length<14)addLine({},table);
-   addPasteImporter(section,table,head);
+   addLoadImporter(section,table,head);
    const actions=document.createElement("div");actions.className="bol-form-actions";
    const clear=document.createElement("button");clear.type="button";clear.textContent="Clear Form";
    clear.onclick=()=>{
