@@ -1671,7 +1671,7 @@ main > .board .schedule-date{
 .card .card-topline{position:relative;top:-1px}
 
 /* Shared field sizing matches the driver schedule Start input. */
-:is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]),select,textarea:not(#chatInput):not(#smsMessage)){
+:is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]),select,textarea:not(#chatInput):not(#smsMessage):not(.bol-import-source)){
   box-sizing:border-box!important;
   height:30px!important;
   min-height:30px!important;
