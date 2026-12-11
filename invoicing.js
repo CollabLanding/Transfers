@@ -87,73 +87,103 @@ if(typeof document==='undefined')return;
  const $=id=>document.getElementById(id),button=$('invoicing');if(!button)return;
  const C=window.TRANSFERS_CONFIG||{};if(!C.supabaseUrl||!window.supabase)return;
  const sb=window.supabase.createClient(C.supabaseUrl,C.supabaseAnonKey);
- let drivers=[],rows=[],result=null,busy=false,revision=0,documents=[],activeDocument=-1;
- const invoiceFields=['invoiceNumber','invoiceText','invoiceStart','invoiceEnd'];
- const documentPicker=$('invoiceDocument');
+ let drivers=[],rows=[],result=null,busy=false,revision=0,documents=[];
+ const documentList=$('invoiceDocuments');
 
- function switchDocument(index){
-  const previous=documents[activeDocument];
-  if(previous){
-   previous.draft={
-    fields:invoiceFields.map(id=>$(id).value),
-    drivers:[...$('invoiceDrivers').querySelectorAll('input:checked')].map(el=>el.value),
-    rows,result,nodes:[...$('invoiceResults').childNodes],message:$('invoiceMsg').textContent
-   };
-  }
-  activeDocument=index;
-  documentPicker.value=String(index);
-  resetInvoiceFields();
-  const draft=documents[index]?.draft;
-  if(!draft){
-   message('Select Read Invoice to extract '+documents[index].file.name+'.');
-   return;
-  }
-  invoiceFields.forEach((id,i)=>{$(id).value=draft.fields[i];});
-  $('invoiceDrivers').querySelectorAll('input').forEach(el=>el.checked=draft.drivers.includes(el.value));
-  rows=draft.rows;
-  result=draft.result;
+ function renderDocuments(){
+  documentList.innerHTML=documents.map((doc,index)=>`<section class="invoice-document">
+   <strong>${escape(doc.file?.name||'Manual invoice')}</strong>
+   <label>Invoice / Estimate number<input data-number="${index}" type="text" maxlength="120" autocomplete="off" value="${escape(doc.number)}"></label>
+   <p role="status">${escape(doc.error||(doc.read?'Ready for review':doc.file?'Waiting to be read':''))}</p>
+   <details><summary>Recognized text / Paste invoice text</summary>
+    <textarea data-text="${index}" rows="5" aria-label="Invoice text for document ${index+1}">${escape(doc.text)}</textarea>
+    <button type="button" data-parse="${index}">Read Text</button>
+   </details>
+   <button type="button" data-add="${index}">Add Billed Date</button>
+  </section>`).join('');
+ }
+ function resetDocuments(files=[]){
+  documents=(files.length?files:[null]).map(file=>({file,number:'',text:'',read:false,error:''}));
+  $('invoiceFile').value='';
+  for(const id of ['invoiceStart','invoiceEnd'])$(id).value='';
+  $('invoiceDrivers').querySelectorAll('input').forEach(el=>el.checked=false);
+  rows=[];
+  invalidate();
+  renderDocuments();
   renderRows();
-  $('invoiceResults').replaceChildren(...draft.nodes);
-  $('invoiceExport').disabled=!result;
-  message(draft.message);
  }
 
  $('invoiceChoose').onclick=()=>$('invoiceFile').click();
  $('invoiceFile').addEventListener('change',()=>{
   const files=[...$('invoiceFile').files];
   if(!files.length||busy)return;
-  $('invoiceFile').value='';
-  documents=files.map(file=>({file}));
-  activeDocument=-1;
-  documentPicker.replaceChildren(...files.map((file,index)=>new Option((index+1)+' of '+files.length+' — '+file.name,String(index))));
-  documentPicker.disabled=files.length<2;
-  switchDocument(0);
+  resetDocuments(files);
+  message(`${files.length} ${files.length===1?'file':'files'} selected. Select Read Invoices to extract the batch.`);
  });
- documentPicker.onchange=()=>{if(!busy)switchDocument(Number(documentPicker.value));};
+ documentList.oninput=event=>{
+  const {number:index,text}=event.target.dataset;
+  if(text!==undefined)documents[text].text=event.target.value;
+  if(index!==undefined){
+   documents[index].number=event.target.value;
+   invalidate();
+   renderRows();
+  }
+ };
+ documentList.onclick=event=>{
+  const {parse:parseIndex,add}=event.target.dataset;
+  if(parseIndex!==undefined){
+   const text=event.target.closest('section').querySelector('textarea').value;
+   if(!text.trim()){message('Enter invoice text first.');return;}
+   acceptText(Number(parseIndex),text);
+   refreshExtractedRows();
+  }
+  if(add!==undefined){
+   rows.push({documentIndex:Number(add),date:'',driver:'',source:'Manual entry'});
+   invalidate();
+   renderRows();
+  }
+ };
  const message=s=>{$('invoiceMsg').textContent=s;};
  const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function invalidate(){revision++;result=null;$('invoiceResults').replaceChildren();$('invoiceExport').disabled=true;}
- function setBusy(v){busy=v;documentPicker.disabled=v||documents.length<2;['invoiceChoose','invoiceRead','invoiceUninvoiced','invoiceCheck','invoiceParse','invoiceAdd','invoiceFile','invoiceText','invoiceStart','invoiceEnd','invoiceNumber','invoiceDone'].forEach(id=>$(id).disabled=v);$('invoiceRows').querySelectorAll('input,select,button').forEach(n=>n.disabled=v);$('invoiceDrivers').querySelectorAll('input').forEach(n=>n.disabled=v);}
- function renderRows(){
- $('invoiceRows').innerHTML=rows.map((r,i)=>`<tr><td><input type="date" aria-label="Billed date ${i+1}" data-row="${i}" data-field="date" value="${escape(r.date)}"></td><td><select aria-label="Driver ${i+1}" data-row="${i}" data-field="driver"><option value="">Select driver</option>${drivers.map(d=>`<option value="${escape(d.name)}" ${d.name===r.driver?'selected':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</option>`).join('')}</select></td><td class="invoice-source">${escape(r.source)}</td><td><button type="button" data-remove="${i}" aria-label="Remove billed row ${i+1}">×</button></td></tr>`).join('');
+ function setBusy(v){
+  busy=v;
+  ['invoiceChoose','invoiceRead','invoiceUninvoiced','invoiceCheck','invoiceFile','invoiceStart','invoiceEnd','invoiceDone'].forEach(id=>$(id).disabled=v);
+  for(const id of ['invoiceRows','invoiceDrivers','invoiceDocuments','invoiceResults']){
+   $(id).querySelectorAll('input,select,textarea,button').forEach(node=>node.disabled=v);
+  }
  }
- function resetInvoiceFields(){
- for(const id of invoiceFields)$(id).value='';
- $('invoiceDrivers').querySelectorAll('input').forEach(el=>el.checked=false);
- rows=[];
- invalidate();
- renderRows();
- message('');
+ function renderRows(){
+ $('invoiceRows').innerHTML=rows.map((r,i)=>`<tr><td>${escape(documents[r.documentIndex].number||"Missing")}<br><small>${escape(documents[r.documentIndex].file?.name||"")}</small></td><td><input type="date" aria-label="Billed date ${i+1}" data-row="${i}" data-field="date" value="${escape(r.date)}"></td><td><select aria-label="Driver ${i+1}" data-row="${i}" data-field="driver"><option value="">Select driver</option>${drivers.map(d=>`<option value="${escape(d.name)}" ${d.name===r.driver?'selected':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</option>`).join('')}</select></td><td class="invoice-source">${escape(r.source)}</td><td><button type="button" data-remove="${i}" aria-label="Remove billed row ${i+1}">×</button></td></tr>`).join('');
  }
  $('invoiceRows').onchange=e=>{const {row,field}=e.target.dataset;if(row!==undefined){rows[+row][field]=e.target.value;invalidate();}};
  $('invoiceRows').onclick=e=>{const b=e.target.closest('[data-remove]');if(b){rows.splice(+b.dataset.remove,1);invalidate();renderRows();}};
- function acceptText(text){$('invoiceNumber').value=invoiceNumber(text);$('invoiceText').value=text;rows=parse(text,drivers);invalidate();renderRows();const ds=rows.map(r=>r.date).filter(Boolean).sort();$('invoiceStart').value=ds[0]||'';$('invoiceEnd').value=ds.at(-1)||'';const matched=new Set(rows.map(r=>r.driver).filter(Boolean));$('invoiceDrivers').querySelectorAll('input').forEach(el=>el.checked=matched.has(el.value));message(`${rows.length} dated rows found. Review names, dates, and the invoice period, then Check Invoice.`);}
- $('invoiceParse').onclick=()=>acceptText($('invoiceText').value);
- $('invoiceAdd').onclick=()=>{rows.push({date:'',driver:'',source:'Manual entry'});invalidate();renderRows();};
- ['invoiceStart','invoiceEnd','invoiceNumber','invoiceDrivers','invoiceText'].forEach(id=>$(id).addEventListener('input',invalidate));
+ function acceptText(index,text){
+  const doc=documents[index];
+  doc.number=invoiceNumber(text)||doc.number;
+  doc.text=text;
+  doc.read=true;
+  doc.error='';
+  rows=rows.filter(row=>row.documentIndex!==index).concat(parse(text,drivers).map(row=>({...row,documentIndex:index})));
+ }
+ function refreshExtractedRows(){
+  rows.sort((a,b)=>a.documentIndex-b.documentIndex);
+  invalidate();
+  renderDocuments();
+  renderRows();
+  const ds=rows.map(r=>r.date).filter(Boolean).sort();
+  $('invoiceStart').value=ds[0]||'';
+  $('invoiceEnd').value=ds.at(-1)||'';
+  const matched=new Set(rows.map(r=>r.driver).filter(Boolean));
+  $('invoiceDrivers').querySelectorAll('input').forEach(el=>el.checked=matched.has(el.value));
+  const failed=documents.filter(doc=>doc.error).length;
+  message(`${rows.length} extracted rows. Review invoice numbers, drivers, and dates.`+(failed?` ${failed} ${failed===1?'file could':'files could'} not be read. See the file details above.`:''));
+ }
+ ['invoiceStart','invoiceEnd','invoiceDrivers'].forEach(id=>$(id).addEventListener('input',invalidate));
+ resetDocuments();
  button.onclick=async()=>{
  $('invoiceModal').classList.remove('hidden');if(busy)return;message('Loading drivers…');
- try{const r=await sb.from('transfer_drivers').select('name,full_name,is_active,job_type').neq('name','Planning').order('name');if(r.error)throw r.error;drivers=r.data||[];const checked=new Set([...$('invoiceDrivers').querySelectorAll('input:checked')].map(el=>el.value));$('invoiceDrivers').innerHTML=drivers.map(d=>`<label><input type="checkbox" value="${escape(d.name)}" ${checked.has(d.name)?'checked':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</label>`).join('');renderRows();if(!documents.length)message('Upload one or more invoices to begin.');}catch(e){message('Could not load drivers: '+e.message);}
+ try{const r=await sb.from('transfer_drivers').select('name,full_name,is_active,job_type').neq('name','Planning').order('name');if(r.error)throw r.error;drivers=r.data||[];const checked=new Set([...$('invoiceDrivers').querySelectorAll('input:checked')].map(el=>el.value));$('invoiceDrivers').innerHTML=drivers.map(d=>`<label><input type="checkbox" value="${escape(d.name)}" ${checked.has(d.name)?'checked':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</label>`).join('');renderRows();if(!documents.some(doc=>doc.file))message('Upload one or more invoices to begin.');}catch(e){message('Could not load drivers: '+e.message);}
  };
  const close=()=>{if(!busy)$('invoiceModal').classList.add('hidden');};$('invoiceClose').onclick=close;$('invoiceDone').onclick=async()=>{
  if(busy)return;
@@ -176,24 +206,59 @@ if(typeof document==='undefined')return;
  const scriptPromises=new Map();function script(url,test){if(test())return Promise.resolve();if(!scriptPromises.has(url)){scriptPromises.set(url,new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=url;s.onload=()=>test()?resolve():reject(new Error('Reader did not load'));s.onerror=()=>reject(new Error('Could not download the invoice reader. Check your connection and retry.'));document.head.append(s);}).catch(e=>{scriptPromises.delete(url);throw e;}));}return scriptPromises.get(url);}
  async function readerPdf(){if(!window.invoicePdf)window.invoicePdf=import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs').catch(e=>{window.invoicePdf=null;throw e;});const p=await window.invoicePdf;p.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';return p;}
  function pageText(items){const lines=[];for(const item of items){if(!item.str?.trim())continue;const y=item.transform[5];let line=lines.find(l=>Math.abs(l.y-y)<3);if(!line){line={y,items:[]};lines.push(line);}line.items.push(item);}return lines.sort((a,b)=>b.y-a.y).map(l=>l.items.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ')).join('\n');}
- $('invoiceRead').onclick=async()=>{
- const file=documents[activeDocument]?.file;if(!file){message('Choose a PDF or image first.');return;}if(file.size>25*1024*1024){message('Choose a file smaller than 25 MB.');return;}
- resetInvoiceFields();setBusy(true);const token=revision;message('Reading invoice…');let worker=null,pdf=null;
+ async function readDocument(file,token,progress){
+ if(file.size>25*1024*1024)throw new Error('Choose a file smaller than 25 MB.');
+ let worker=null,pdf=null;
  try{
- const ocr=async image=>{if(!worker){await script('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',()=>!!window.Tesseract);worker=await Tesseract.createWorker('eng',1,{logger:m=>{if(token===revision&&m.status)message('Reading invoice: '+m.status+(m.progress?' '+Math.round(m.progress*100)+'%':''));}});}return (await worker.recognize(image)).data.text;};
+ const ocr=async image=>{if(!worker){await script('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',()=>!!window.Tesseract);worker=await Tesseract.createWorker('eng',1,{logger:m=>{if(token===revision&&m.status)progress(m.status+(m.progress?' '+Math.round(m.progress*100)+'%':''));}});}return (await worker.recognize(image)).data.text;};
  let text='';if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){
  const lib=await readerPdf();pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
  if(pdf.numPages>30)throw new Error('Please split invoices longer than 30 pages.');
- for(let n=1;n<=pdf.numPages;n++){if(token!==revision)return;message(`Reading page ${n} of ${pdf.numPages}…`);const page=await pdf.getPage(n);let txt=pageText((await page.getTextContent()).items);
+ for(let n=1;n<=pdf.numPages;n++){if(token!==revision)return;progress(`page ${n} of ${pdf.numPages}`);const page=await pdf.getPage(n);let txt=pageText((await page.getTextContent()).items);
  const needsBodyOCR=!dates(txt).length||!parse(txt,drivers).some(r=>r.driver);
  if(needsBodyOCR||(n===1&&!invoiceNumber(txt))){const v=page.getViewport({scale:2}),canvas=document.createElement('canvas');if(v.width*v.height>20000000)throw new Error('PDF page is too large. Upload a smaller copy.');canvas.width=v.width;canvas.height=v.height;await page.render({canvasContext:canvas.getContext('2d'),viewport:v}).promise;const scanned=await ocr(canvas);if(needsBodyOCR){const existingNumber=invoiceNumber(txt);txt=scanned;if(existingNumber&&!invoiceNumber(scanned))txt='Invoice #: '+existingNumber+'\n'+txt;}else{const number=invoiceNumber(scanned);if(number)txt='Invoice #: '+number+'\n'+txt;}canvas.width=canvas.height=0;}
  text+=txt+'\n';page.cleanup();}
  }else if(file.type.startsWith('image/'))text=await ocr(file);else throw new Error('Upload a PDF, PNG, JPEG, or WebP image.');
- if(!text.trim())throw new Error('No text was recognized. Try a clearer image or paste invoice text below.');if(token===revision)acceptText(text);
- }catch(e){if(token===revision)message('Could not read invoice: '+e.message);}finally{if(worker)await worker.terminate().catch(()=>{});if(pdf)await pdf.destroy().catch(()=>{});setBusy(false);}
+ if(!text.trim())throw new Error('No text was recognized. Try a clearer image or paste invoice text.');
+ return text;
+ }finally{
+  if(worker)await worker.terminate().catch(()=>{});
+  if(pdf)await pdf.destroy().catch(()=>{});
+ }
+ }
+ $('invoiceRead').onclick=async()=>{
+  if(busy)return;
+  const pending=documents.map((doc,index)=>({doc,index})).filter(({doc})=>doc.file&&!doc.read);
+  if(!pending.length){message('Choose new files or review the extracted rows below.');return;}
+  invalidate();
+  const token=revision;
+  setBusy(true);
+  try{
+   for(const [position,{doc,index}] of pending.entries()){
+    const progress=detail=>message(`Reading ${position+1} of ${pending.length} · ${doc.file.name}${detail?' · '+detail:''}`);
+    progress('');
+    try{
+     const text=await readDocument(doc.file,token,progress);
+     if(token!==revision)return;
+     acceptText(index,text);
+    }catch(error){
+     if(token!==revision)return;
+     doc.error=error.message;
+    }
+   }
+   refreshExtractedRows();
+  }finally{setBusy(false);}
  };
  async function markInvoiced(billedRows){
- const matches=[...new Map(billedRows.map(r=>[dayKey(r.driver,r.date),{driver_name:r.driver,schedule_date:r.date,is_invoiced:true,source:'Invoice',invoice_number:$('invoiceNumber').value.trim()}])).values()];
+ const byDay=new Map();
+ for(const row of billedRows){
+  const key=dayKey(row.driver,row.date),existing=byDay.get(key);
+  if(existing&&existing.invoice_number!==row.invoiceNumber){
+   throw new Error('Choose one invoice to approve for '+row.driver+' on '+row.date+'. A driver day can store one invoice number.');
+  }
+  byDay.set(key,{driver_name:row.driver,schedule_date:row.date,is_invoiced:true,source:'Invoice',invoice_number:row.invoiceNumber});
+ }
+ const matches=[...byDay.values()];
  if(!matches.length)return 0;
  const response=await sb.from('driver_invoice_marks').upsert(matches,{onConflict:'driver_name,schedule_date'}).select('driver_name,schedule_date');
  if(response.error)throw new Error('Dates checked, but invoice marks could not be saved: '+response.error.message);
@@ -221,7 +286,7 @@ if(typeof document==='undefined')return;
  const columns=review?reviewChoices.map(choice=>`<th scope="col" class="invoice-review-choice">${choice}<br><button type="button" data-review-all="${choice}" aria-label="Select all ${choice}">Select all</button></th>`).join(''):'';
  const checks=(row,index)=>review?reviewChoices.map(choice=>`<td class="invoice-review-choice"><input type="checkbox" data-review-row="${index}" value="${choice}" aria-label="${escape(choice+' '+(row.driver||'unknown driver')+' '+(row.date||'undated row')+' (row '+(index+1)+')')}"></td>`).join(''):'';
  return `<h3>${escape(title)} (${list.length})</h3>`+(list.length
-  ?`<div class="invoice-scroll"><table class="invoice-table"><thead><tr><th>Date</th><th>Driver</th><th>Scheduled work</th><th>Scheduled hrs</th><th>Downtime hrs</th><th>Billable hrs</th><th>Result</th>${columns}</tr></thead><tbody>${list.map((r,index)=>`<tr><td>${escape(r.date||'Unknown')}</td><td>${escape(r.driver||'Unknown')}</td><td>${escape(r.workType||"—")}</td><td>${r.scheduled.toFixed(2)}</td><td>${r.down.toFixed(2)}</td><td>${r.billable.toFixed(2)}</td><td>${resultIcon(r)}</td>${checks(r,index)}</tr>`).join('')}</tbody></table></div>`:'<p>None</p>');
+  ?`<div class="invoice-scroll"><table class="invoice-table"><thead><tr><th>Invoice / Estimate</th><th>Date</th><th>Driver</th><th>Scheduled work</th><th>Scheduled hrs</th><th>Downtime hrs</th><th>Billable hrs</th><th>Result</th>${columns}</tr></thead><tbody>${list.map((r,index)=>`<tr><td>${escape(r.invoiceNumber||"—")}<br><small>${escape(r.filename||"")}</small></td><td>${escape(r.date||'Unknown')}</td><td>${escape(r.driver||'Unknown')}</td><td>${escape(r.workType||"—")}</td><td>${r.scheduled.toFixed(2)}</td><td>${r.down.toFixed(2)}</td><td>${r.billable.toFixed(2)}</td><td>${resultIcon(r)}</td>${checks(r,index)}</tr>`).join('')}</tbody></table></div>`:'<p>None</p>');
  }
  function applyReviewChoice(choice){
  const row=result?.reviewRows[choice.dataset.reviewRow];
@@ -243,7 +308,13 @@ if(typeof document==='undefined')return;
  });
  $('invoiceCheck').onclick=async()=>{
  const start=$('invoiceStart').value,end=$('invoiceEnd').value,selected=[...$('invoiceDrivers').querySelectorAll('input:checked')].map(el=>el.value);
- if(!$('invoiceNumber').value.trim()){message('Enter the invoice or estimate number before checking.');$('invoiceNumber').focus();return;}
+ if(documents.some(doc=>doc.file&&!doc.read&&!doc.error)){message('Read the selected invoice files before checking.');return;}
+ const missingNumber=rows.find(row=>!documents[row.documentIndex].number.trim());
+ if(missingNumber){
+  message('Enter an invoice or estimate number for '+(documents[missingNumber.documentIndex].file?.name||'the manual invoice')+'.');
+  documentList.querySelector(`[data-number="${missingNumber.documentIndex}"]`).focus();
+  return;
+ }
  if(!rows.length){message('Read an invoice or add billed dates first.');return;}if(!start||!end||end<start){message('Choose a valid invoice period.');return;}if((new Date(end)-new Date(start))/86400000>366){message('Check up to one year at a time.');return;}
  invalidate();const token=revision;setBusy(true);message('Checking saved schedules and downtime…');
  try{const [schedules,gaps,workSlots]=await Promise.all([
@@ -259,7 +330,11 @@ if(typeof document==='undefined')return;
   workDays.set(key,existing&&existing!==type?'Terminal Truck / Shuttle Transfers':type);
  }
  const jobTypes=new Map(drivers.map(driver=>[driver.name,driver.job_type]));
- result=compare(rows,schedules,gaps,selected,start,end,workDays,jobTypes);result.reviewRows=result.billed.filter(r=>r.status==='Needs review');$('invoiceResults').innerHTML=resultTable('Verified dates',result.billed.filter(r=>r.status==='Verified'))+resultTable('Unverified dates',result.billed.filter(r=>r.status==='Unverified'))+resultTable('Needs review',result.reviewRows,true)+resultTable('Scheduled dates not billed',result.missing);$('invoiceExport').disabled=false;const marked=await markInvoiced(result.billed.filter(r=>r.status==='Verified'));message('Comparison complete. '+marked+' matched dates marked Invoiced. Review downtime before approving payment.');}catch(e){message('Could not verify invoice: '+e.message);}finally{setBusy(false);}
+ const billedRows=rows.map(row=>{
+  const doc=documents[row.documentIndex];
+  return {...row,invoiceNumber:doc.number.trim(),filename:doc.file?.name||''};
+ });
+ result=compare(billedRows,schedules,gaps,selected,start,end,workDays,jobTypes);result.reviewRows=result.billed.filter(r=>r.status==='Needs review');$('invoiceResults').innerHTML=resultTable('Verified dates',result.billed.filter(r=>r.status==='Verified'))+resultTable('Unverified dates',result.billed.filter(r=>r.status==='Unverified'))+resultTable('Needs review',result.reviewRows,true)+resultTable('Scheduled dates not billed in checked invoices',result.missing);$('invoiceExport').disabled=false;const marked=await markInvoiced(result.billed.filter(r=>r.status==='Verified'));message('Comparison complete. '+marked+' matched dates marked Invoiced. Review downtime before approving payment.');}catch(e){message('Could not verify invoice: '+e.message);}finally{setBusy(false);}
  };
  $('invoiceUninvoiced').onclick=async()=>{
  let start=$('invoiceStart').value,end=$('invoiceEnd').value;
@@ -289,14 +364,10 @@ if(typeof document==='undefined')return;
  }catch(e){if(token===revision)message('Could not check uninvoiced days: '+e.message);}
  finally{setBusy(false);}
  };
- $('invoiceExport').onclick=()=>{if(!result)return;const cell=v=>'"'+String(v??'').replace(/^[=+@\-]/,"'"+'$&').replace(/"/g,'""')+'"';const header=['Result','Date','Driver','Scheduled work','Scheduled hours','Downtime hours','Billable hours','Details','Review decision'];const lines=[header,...[...result.billed,...result.missing].map(r=>[r.status,r.date,r.driver,r.workType,r.scheduled.toFixed(2),r.down.toFixed(2),r.billable.toFixed(2),r.reason,r.reviewDecision||''])];const url=URL.createObjectURL(new Blob(['\ufeff'+lines.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'}));const a=document.createElement('a');a.href=url;a.download='invoice-review.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ $('invoiceExport').onclick=()=>{if(!result)return;const cell=v=>'"'+String(v??'').replace(/^[=+@\-]/,"'"+'$&').replace(/"/g,'""')+'"';const header=['Result','Invoice / Estimate','Document','Date','Driver','Scheduled work','Scheduled hours','Downtime hours','Billable hours','Details','Review decision'];const lines=[header,...[...result.billed,...result.missing].map(r=>[r.status,r.invoiceNumber||'',r.filename||'',r.date,r.driver,r.workType,r.scheduled.toFixed(2),r.down.toFixed(2),r.billable.toFixed(2),r.reason,r.reviewDecision||''])];const url=URL.createObjectURL(new Blob(['\ufeff'+lines.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'}));const a=document.createElement('a');a.href=url;a.download='invoice-review.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  sb.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){
- documents=[];
- activeDocument=-1;
- documentPicker.replaceChildren(new Option('No files chosen'));
- documentPicker.disabled=true;
- $('invoiceFile').value='';
- resetInvoiceFields();
+ resetDocuments();
+ message('');
  $('invoiceModal').classList.add('hidden');
  }});
 })();
