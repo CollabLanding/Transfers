@@ -25,7 +25,7 @@
     refreshPending=true;
     clearTimeout(refreshTimer);
     refreshTimer=setTimeout(()=>{
-      if(!refreshPending||dirty||scheduleFocused())return;
+      if(!refreshPending||dirty||scheduleFocused()||draggedRow||reordering)return;
       loadWeek({background:true});
     },100);
   }
@@ -234,6 +234,85 @@
     const totalEl=tr.querySelector(".driver-week-total");
     if(totalEl)totalEl.textContent=fmtHours(total)+" hrs billable · "+fmtHours(scheduledTotal)+" scheduled · "+fmtHours(downTotal)+" downtime";
   }
+  let draggedRow=null,reordering=false;
+  const canReorder=()=>live&&window.TransfersAccess.can("reorder_drivers");
+  function clearRowDrag(){
+    draggedRow=null;
+    if(refreshPending)requestScheduleRefresh();
+    E.body.querySelectorAll(".schedule-drop-before,.schedule-drop-after").forEach(row=>
+      row.classList.remove("schedule-drop-before","schedule-drop-after"));
+  }
+
+  async function reorderRow(source,target,after){
+    if(!canReorder()||reordering||!source||!target||source===target)return;
+    reordering=true;
+    const account=user?.id;
+    try{
+      const {error}=await sb.rpc("reorder_driver_schedule",{
+        p_source:source.dataset.driver,p_target:target.dataset.driver,p_after:after
+      });
+      if(error)throw error;
+      if(user?.id!==account)return;
+      const currentRows=[...E.body.querySelectorAll("tr[data-driver]")];
+      const currentSource=currentRows.find(row=>row.dataset.driver===source.dataset.driver);
+      const currentTarget=currentRows.find(row=>row.dataset.driver===target.dataset.driver);
+      if(currentSource&&currentTarget){
+        if(after)currentTarget.after(currentSource);
+        else currentTarget.before(currentSource);
+        drivers=drivers.filter(driver=>driver!==source.dataset.driver);
+        drivers.splice(drivers.indexOf(target.dataset.driver)+(after?1:0),0,source.dataset.driver);
+      }
+      show("Driver row order updated.","ok");
+      requestScheduleRefresh();
+    }catch(error){
+      if(user?.id===account)show("Could not reorder drivers: "+error.message,"error");
+    }finally{reordering=false;}
+  }
+
+  function enableRowReorder(row,cell){
+    const driver=row.dataset.driver;
+    const handle=document.createElement("button");
+    handle.type="button";
+    handle.className="schedule-row-grip";
+    handle.textContent="⋮⋮";
+    handle.draggable=true;
+    handle.title="Drag to reorder or use Alt+Up / Alt+Down";
+    handle.setAttribute("aria-label","Reorder "+driver);
+    cell.prepend(handle);
+    handle.ondragstart=event=>{
+      if(reordering){event.preventDefault();return;}
+      draggedRow=row;
+      event.dataTransfer.effectAllowed="move";
+      event.dataTransfer.setData("text/plain",driver);
+    };
+    handle.ondragend=clearRowDrag;
+    handle.onkeydown=event=>{
+      if(!event.altKey||!["ArrowUp","ArrowDown"].includes(event.key))return;
+      event.preventDefault();
+      const down=event.key==="ArrowDown";
+      reorderRow(row,down?row.nextElementSibling:row.previousElementSibling,down);
+    };
+    const below=event=>{const rect=row.getBoundingClientRect();return event.clientY>rect.top+rect.height/2;};
+    row.ondragover=event=>{
+      if(!draggedRow||draggedRow===row||reordering)return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect="move";
+      const after=below(event);
+      row.classList.toggle("schedule-drop-before",!after);
+      row.classList.toggle("schedule-drop-after",after);
+    };
+    row.ondragleave=event=>{
+      if(!row.contains(event.relatedTarget))row.classList.remove("schedule-drop-before","schedule-drop-after");
+    };
+    row.ondrop=event=>{
+      if(!draggedRow)return;
+      event.preventDefault();
+      const source=draggedRow;
+      clearRowDrag();
+      reorderRow(source,row,below(event));
+    };
+  }
+
   function render(){
     updateHeaders();
     const map=scheduleMap(),visibleDrivers=drivers.filter(driver=>!inactiveDrivers.has(driver));
@@ -250,6 +329,7 @@
       name.scope="row";
       name.className="driver-name-cell";
       name.innerHTML='<a class="driver-name-text" href="driver-profile.html?driver='+encodeURIComponent(driver)+'">'+esc(driver)+'</a><div class="driver-period-copy"><button type="button" class="copy-week" title="Copy this driver\'s current week to next week">Week →</button><button type="button" class="copy-month" title="Copy this driver\'s current month to next month">Month →</button></div>';
+      if(canReorder())enableRowReorder(tr,name);
       tr.appendChild(name);
 
       dates.forEach(date=>{
@@ -326,7 +406,7 @@
   });
   window.addEventListener("invoice-marks-changed",refreshInvoiceMarks);
   async function loadDriverList(){
-    let r=await sb.from("transfer_drivers").select("name,sort_order,is_active").neq("name","Planning").order("sort_order",{ascending:true}).order("name",{ascending:true});
+    let r=await sb.from("transfer_drivers").select("name,schedule_sort_order,is_active").neq("name","Planning").order("schedule_sort_order",{ascending:true,nullsFirst:false}).order("name",{ascending:true});
     if(r.error){
       r=await sb.from("transfer_drivers").select("name,is_active").neq("name","Planning").order("name",{ascending:true});
     }
@@ -348,7 +428,7 @@
       sb.from("driver_invoice_marks").select("driver_name,schedule_date,is_invoiced,invoice_number").gte("schedule_date",start).lte("schedule_date",end)
     ]);
     if(request!==loadVersion||start!==E.week.value||user?.id!==account)return;
-    if(editVersion!==revision||dirty||scheduleFocused()){
+    if(editVersion!==revision||dirty||scheduleFocused()||draggedRow||reordering){
       refreshPending=true;
       if(!dirty)show("");
       return;

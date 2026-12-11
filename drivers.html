@@ -40,6 +40,10 @@ html[data-theme="dark"] .schedule-day-cell .open-downtime,body.dark-theme .sched
 .downtime-fields{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .downtime-fields label{flex:1;min-width:140px}
 #downtimeMsg{color:#dc3545}
+ .schedule-row-grip{cursor:grab;padding:0 4px;margin-right:4px;font-size:14px;line-height:1}
+ .schedule-row-grip:active{cursor:grabbing}
+ .schedule-drop-before>*{box-shadow:inset 0 2px 0 var(--accent,#3b82f6)}
+ .schedule-drop-after>*{box-shadow:inset 0 -2px 0 var(--accent,#3b82f6)}
 </style>
 <style>
 .driver-list-box{width:min(920px,calc(100vw - 32px));max-height:85vh;overflow:auto}
@@ -294,7 +298,7 @@ html[data-theme="dark"] .schedule-day-cell .open-downtime,body.dark-theme .sched
 </div>
 
 <script src="driver-availability.js?v=20261012-overnight"></script>
-<script src="driver-schedule.js?v=20261113-invoice-reference"></script>
+<script src="driver-schedule.js?v=20261211-driver-row-order"></script>
 <script src="driver-history.js?v=20261009-permissions"></script>
 <script src="theme.js?v=20261009-permissions"></script>
 <script src="user-profile.js?v=20261202-profile-settings"></script>
