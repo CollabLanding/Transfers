@@ -533,18 +533,27 @@ async function loadLocationsWithFallback(){
  return {data:r.data?.locations||[],error:r.error};
 }
 let boardScheduleRequest=0;
-async function loadBoardSchedule(){if(!window.TransfersAccess.can("view_board"))return;
-  const requestedDate=E.boardDate.value,token=++boardScheduleRequest;
-  if(!live){driverSchedule=[];driverDowntime=[];renderBoard();return}
-  const [r,dt]=await Promise.all([
-   sb.from("driver_schedules").select("driver_name,schedule_date,start_time,end_time").gte("schedule_date",add(requestedDate,-1)).lte("schedule_date",requestedDate),
-   sb.from("driver_downtime").select("id,driver_name,schedule_date,start_minute,end_minute,notes").gte("schedule_date",add(requestedDate,-1)).lte("schedule_date",requestedDate)
-  ]);
-  if(token!==boardScheduleRequest||requestedDate!==E.boardDate.value)return;
-  driverSchedule=r.error?[]:(r.data||[]);
-  driverDowntime=dt.error?[]:(dt.data||[]);
-  if(dt.error)msg("Could not load driver downtime: "+dt.error.message,"error");
-  renderBoard();
+let boardScheduleDate="";
+async function loadBoardSchedule(){
+ if(!window.TransfersAccess.can("view_board"))return false;
+ const requestedDate=E.boardDate.value,account=user?.id,token=++boardScheduleRequest;
+ if(!live){driverSchedule=[];driverDowntime=[];renderBoard();return true}
+ if(boardScheduleDate!==requestedDate){
+  boardScheduleDate=requestedDate;driverSchedule=[];driverDowntime=[];
+  queueLiveLanes([],true);
+ }
+ const [r,dt]=await Promise.all([
+  sb.from("driver_schedules").select("driver_name,schedule_date,start_time,end_time").gte("schedule_date",add(requestedDate,-1)).lte("schedule_date",requestedDate).order("schedule_date").order("driver_name"),
+  sb.from("driver_downtime").select("id,driver_name,schedule_date,start_minute,end_minute,notes").gte("schedule_date",add(requestedDate,-1)).lte("schedule_date",requestedDate).order("id")
+ ]);
+ if(token!==boardScheduleRequest||requestedDate!==E.boardDate.value||user?.id!==account)return false;
+ if(r.error||dt.error)return false;
+ const schedules=r.data||[],downtime=dt.data||[];
+ if(JSON.stringify(schedules)!==JSON.stringify(driverSchedule)||JSON.stringify(downtime)!==JSON.stringify(driverDowntime)){
+  driverSchedule=schedules;driverDowntime=downtime;
+  queueLiveLanes([],true);
+ }
+ return true;
 }
 async function loadData(){if(!window.TransfersAccess.can("view_board")){const r=await sb.rpc("get_transfer_board_options");items=[];driverSchedule=[];drivers=orderedUniq(["Planning",...(r.data?.drivers||[]).map(x=>x.name)]);locations=uniq((r.data?.locations||[]).map(x=>x.name));renderOptions();if(r.error)msg("Could not load form options: "+r.error.message,"error");return}if(!live){loadLocal();driverSchedule=[];renderOptions();renderBoard();return}const [tr,dr,lr,sc,dt]=await Promise.all([sb.from("transfers").select("*").order("scheduled_date").order("scheduled_time"),loadDriversWithFallback(),loadLocationsWithFallback(),sb.from("driver_schedules").select("driver_name,schedule_date,start_time,end_time").gte("schedule_date",add(E.boardDate.value,-1)).lte("schedule_date",E.boardDate.value),sb.from("driver_downtime").select("id,driver_name,schedule_date,start_minute,end_minute,notes").gte("schedule_date",add(E.boardDate.value,-1)).lte("schedule_date",E.boardDate.value)]);if(tr.error){msg("Transfers could not load: "+tr.error.message,"error");items=[]}else items=(tr.data||[]).map(normalize);drivers=orderedUniq(["Planning",...(dr.error?[]:(dr.data||[]).map(x=>x.name)),...items.map(x=>x.driver)]);locations=uniq([...(lr.error?["Sunnyvale 100","Sunnyvale 200"]:(lr.data||[]).map(x=>x.name)),...items.flatMap(x=>[x.origin,x.destination,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4]),"Sunnyvale 100","Sunnyvale 200"]);driverSchedule=sc.error?[]:(sc.data||[]);driverDowntime=dt.error?[]:(dt.data||[]);if(dt.error)msg("Could not load driver downtime: "+dt.error.message,"error");if(dr.error||lr.error){const details=[dr.error?"Drivers: "+dr.error.message:"",lr.error?"Locations: "+lr.error.message:""].filter(Boolean).join(" · ");msg("Could not load driver/location lists. "+details,"error")}renderOptions();renderBoard()}
 
@@ -594,13 +603,22 @@ function handleTransferRealtime(payload){
  queueLiveLanes([previous?.driver,next?.driver],full);
 }
 // Reconcile the displayed day after a missed live event without resetting the editor.
-let boardCatchup=null;
+let boardCatchup=null,lastBoardSync=null;
+const boardSyncTime=new Intl.DateTimeFormat(undefined,{timeZone:"America/Chicago",hour:"numeric",minute:"2-digit",second:"2-digit",timeZoneName:"short"});
+const boardSyncLabel=$("boardSyncStatus"),boardRefresh=$("refreshTransferBoard");
+function boardSyncStatus(message){
+ boardSyncLabel.textContent=message;
+}
+boardRefresh.onclick=()=>catchUpBoard();
 async function catchUpBoard(){
  if(!live||!user||document.hidden||!window.TransfersAccess.can("view_board"))return;
  const date=E.boardDate.value,account=user.id;
  if(!date||(boardCatchup?.date===date&&boardCatchup.account===account))return;
  const request={date,account};
  boardCatchup=request;
+ boardRefresh.disabled=true;
+ if(lastBoardSync?.date!==date||lastBoardSync.account!==account)lastBoardSync=null;
+ if(!lastBoardSync)boardSyncStatus("Syncing board…");
  const baseline=new Map(items.map(item=>[item.id,item]));
  const isCurrent=()=>boardCatchup===request&&E.boardDate.value===date&&user?.id===account&&window.TransfersAccess.can("view_board");
  try{
@@ -611,7 +629,8 @@ async function catchUpBoard(){
    let query=sb.from("transfers").select("*").eq("scheduled_date",date).order("id").limit(pageSize);
    if(lastId)query=query.gt("id",lastId);
    const result=await query;
-   if(!isCurrent()||result.error)return;
+   if(!isCurrent())return;
+   if(result.error)throw result.error;
    for(const row of result.data)rows.set(String(row.id),row);
    if(result.data.length<pageSize)break;
    lastId=result.data.at(-1).id;
@@ -629,10 +648,20 @@ async function catchUpBoard(){
     handleTransferRealtime({eventType:"DELETE",old:{id}});
    }
   }
+  const parts=await Promise.all([
+   loadBoardSchedule(),slotStatuses.refresh({quiet:true}),boxLinks.refresh({quiet:true}),refreshLiveOptions()
+  ]);
+  if(!isCurrent())return;
+  if(parts.some(ok=>!ok))throw new Error("Some board data could not be refreshed.");
+  lastBoardSync={date,account,at:new Date()};
+  boardSyncStatus("Last synced "+boardSyncTime.format(lastBoardSync.at));
  }catch(error){
+  if(isCurrent())boardSyncStatus(lastBoardSync
+   ?"Sync incomplete · Last synced "+boardSyncTime.format(lastBoardSync.at)
+   :"Sync incomplete · Use Refresh Board");
   console.warn("Could not refresh the transfer board:",error);
  }finally{
-  if(boardCatchup===request)boardCatchup=null;
+  if(boardCatchup===request){boardCatchup=null;boardRefresh.disabled=false;}
  }
 }
 if(live){
@@ -642,13 +671,18 @@ if(live){
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)catchUpBoard()});
 }
 
+let optionsRequest=0;
 async function refreshLiveOptions(){
+ const token=++optionsRequest,account=user?.id;
  const [dr,lr]=await Promise.all([loadDriversWithFallback(),loadLocationsWithFallback()]);
- if(dr.error||lr.error)return;
+ if(token!==optionsRequest||user?.id!==account||dr.error||lr.error)return false;
  const nextDrivers=orderedUniq(["Planning",...(dr.data||[]).map(x=>x.name),...items.map(x=>x.driver)]);
- const changed=JSON.stringify(nextDrivers)!==JSON.stringify(drivers);
- drivers=nextDrivers;locations=uniq([...(lr.data||[]).map(x=>x.name),...items.flatMap(x=>[x.origin,x.destination,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4]),"Sunnyvale 100","Sunnyvale 200"]);
- renderOptions();queueLiveLanes([],true);
+ const nextLocations=uniq([...(lr.data||[]).map(x=>x.name),...items.flatMap(x=>[x.origin,x.destination,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4]),"Sunnyvale 100","Sunnyvale 200"]);
+ if(JSON.stringify(nextDrivers)!==JSON.stringify(drivers)||JSON.stringify(nextLocations)!==JSON.stringify(locations)){
+  drivers=nextDrivers;locations=nextLocations;
+  renderOptions();queueLiveLanes([],true);
+ }
+ return true;
 }
 
 async function subscribe(){if(!window.TransfersAccess.can("view_board"))return;if(!live)return;editorPresenceReady=false;if(dataChannel)await sb.removeChannel(dataChannel);if(presence)await sb.removeChannel(presence);dataChannel=sb.channel("transfers-data").on("postgres_changes",{event:"INSERT",schema:"public",table:"transfers"},handleNewTransfer).on("postgres_changes",{event:"*",schema:"public",table:"transfers"},handleTransferRealtime).on("postgres_changes",{event:"*",schema:"public",table:"transfer_drivers"},refreshLiveOptions).on("postgres_changes",{event:"*",schema:"public",table:"transfer_locations"},refreshLiveOptions).on("postgres_changes",{event:"*",schema:"public",table:"driver_schedules"},loadBoardSchedule).on("postgres_changes",{event:"*",schema:"public",table:"driver_downtime"},loadBoardSchedule).on("postgres_changes",{event:"*",schema:"public",table:"transfer_slot_statuses"},payload=>slotStatuses.handleRealtime(payload)).on("postgres_changes",{event:"*",schema:"public",table:"board_box_links"},()=>boxLinks.refresh()).on("postgres_changes",{event:"UPDATE",schema:"public",table:"profiles",filter:"id=eq."+user.id},event=>{profile={...profile,...event.new};publishEditorPresence()}).subscribe(status=>{if(status==="SUBSCRIBED")catchUpBoard()});presence=sb.channel("transfers-active",{config:{presence:{key:user.id}}}).on("presence",{event:"sync"},()=>{const unique=new Map();Object.values(presence.presenceState()).forEach(v=>v.forEach(x=>{const id=x.user_id||x.email;if(id&&!unique.has(id))unique.set(id,x)}));renderUsers([...unique.values()]);window.TransferEditors?.sync(Object.values(presence.presenceState()).flat())}).subscribe(s=>{editorPresenceReady=s==="SUBSCRIBED";if(editorPresenceReady)publishEditorPresence();else window.TransferEditors?.sync([])})}
@@ -888,7 +922,7 @@ function session(s){
  const next=sessionQueue.then(()=>applySession(s),()=>applySession(s));
  sessionQueue=next.catch(()=>{});return next;
 }
-async function applySession(s){await window.TransfersAccess.ready;if(await window.TransfersAccess.refresh(s)==="Driver")return;if(!s?.user){boardCatchup=null;initializedSessionUser=null;renderUsers([],true);boxLinks.reset();slotStatuses.reset();user=null;editorPresenceReady=false;if(presence){await sb.removeChannel(presence);presence=null;}if(dataChannel){await sb.removeChannel(dataChannel);dataChannel=null;}window.TransferEditors?.setLocal(null);window.TransferEditors?.sync([]);E.login.classList.remove("hidden");return}if(initializedSessionUser===s.user.id&&user?.id===s.user.id){user=s.user;return}if(user?.id!==s.user.id)renderUsers([],true);user=s.user;E.login.classList.add("hidden");E.signout.classList.remove("hidden");let r=await sb.from("profiles").select("display_name,bubble_color").eq("id",user.id).maybeSingle();profile=r.data||{display_name:user.email?.split("@")[0]||"User"};E.me.textContent=String(name()).split("@")[0];E.email.textContent=user.email||"";await loadData();if(!window.TransfersAccess.can("view_board")){initializedSessionUser=user.id;reset();return}await slotStatuses.refresh();await boxLinks.refresh();await subscribe();initializedSessionUser=user.id;
+async function applySession(s){await window.TransfersAccess.ready;if(await window.TransfersAccess.refresh(s)==="Driver")return;if(!s?.user){boardCatchup=null;lastBoardSync=null;boardScheduleDate="";boardSyncStatus("");boardRefresh.disabled=false;initializedSessionUser=null;renderUsers([],true);boxLinks.reset();slotStatuses.reset();user=null;editorPresenceReady=false;if(presence){await sb.removeChannel(presence);presence=null;}if(dataChannel){await sb.removeChannel(dataChannel);dataChannel=null;}window.TransferEditors?.setLocal(null);window.TransferEditors?.sync([]);E.login.classList.remove("hidden");return}if(initializedSessionUser===s.user.id&&user?.id===s.user.id){user=s.user;return}if(user?.id!==s.user.id)renderUsers([],true);user=s.user;E.login.classList.add("hidden");E.signout.classList.remove("hidden");let r=await sb.from("profiles").select("display_name,bubble_color").eq("id",user.id).maybeSingle();profile=r.data||{display_name:user.email?.split("@")[0]||"User"};E.me.textContent=String(name()).split("@")[0];E.email.textContent=user.email||"";await loadData();if(!window.TransfersAccess.can("view_board")){initializedSessionUser=user.id;reset();return}await slotStatuses.refresh();await boxLinks.refresh();await subscribe();initializedSessionUser=user.id;
  const job=new URLSearchParams(location.search).get("job");
  if(job)await openTransferEditor(job,{reveal:true});
 }
@@ -986,8 +1020,10 @@ function navigateBoardDay(date){
  E.boardDate.value=date;
  // Navigation cancels the current edit before initializing the new day's form.
  reset();
- loadBoardSchedule();
- catchUpBoard();
+ if(live){
+  boardScheduleDate=date;driverSchedule=[];driverDowntime=[];
+  queueLiveLanes([],true);catchUpBoard();
+ }else loadBoardSchedule();
 }
 $("prev").onclick=()=>navigateBoardDay(add(E.boardDate.value,-1));
 $("next").onclick=()=>navigateBoardDay(add(E.boardDate.value,1));

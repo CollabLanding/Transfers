@@ -56,7 +56,7 @@ function compare(rows,schedules,gaps,selected,start,end,workDays=new Map(),jobTy
  else if(r.date<start||r.date>end){status='Needs review';reason='Outside selected date range';}
  else if(seen.get(key)>1){status='Needs review';reason='Duplicate driver/date charge';}
  else if(!h.billable){status='Unverified';reason=h.scheduled?'Entire shift is downtime':'No working shift recorded';}
- else if(h.down){status='Verified';reason='Shift found; review downtime deduction';}
+ else if(h.down){status='Needs review';reason='Shift found; review downtime deduction';}
  const workType=scheduledWork(s,workDays,jobTypes);
  const chargedWork=invoiceWork(r.source);
  if(status==='Verified'&&chargedWork&&workType!==chargedWork){
@@ -198,7 +198,7 @@ if(typeof document==='undefined')return;
  message('Saving approved dates…');
  try{
   await markInvoiced(approved);
-  if(token===revision)$('invoiceModal').classList.add('hidden');
+  if(token===revision){invalidate();$('invoiceModal').classList.add('hidden');}
  }catch(error){if(token===revision)message(error.message);}
  finally{setBusy(false);}
  };$('invoiceModal').addEventListener('click',e=>{if(e.target===$('invoiceModal'))close();});
@@ -286,7 +286,7 @@ if(typeof document==='undefined')return;
  const columns=review?reviewChoices.map(choice=>`<th scope="col" class="invoice-review-choice">${choice}<br><button type="button" data-review-all="${choice}" aria-label="Select all ${choice}">Select all</button></th>`).join(''):'';
  const checks=(row,index)=>review?reviewChoices.map(choice=>`<td class="invoice-review-choice"><input type="checkbox" data-review-row="${index}" value="${choice}" aria-label="${escape(choice+' '+(row.driver||'unknown driver')+' '+(row.date||'undated row')+' (row '+(index+1)+')')}"></td>`).join(''):'';
  return `<h3>${escape(title)} (${list.length})</h3>`+(list.length
-  ?`<div class="invoice-scroll"><table class="invoice-table"><thead><tr><th>Invoice / Estimate</th><th>Date</th><th>Driver</th><th>Scheduled work</th><th>Scheduled hrs</th><th>Downtime hrs</th><th>Billable hrs</th><th>Result</th>${columns}</tr></thead><tbody>${list.map((r,index)=>`<tr><td>${escape(r.invoiceNumber||"—")}<br><small>${escape(r.filename||"")}</small></td><td>${escape(r.date||'Unknown')}</td><td>${escape(r.driver||'Unknown')}</td><td>${escape(r.workType||"—")}</td><td>${r.scheduled.toFixed(2)}</td><td>${r.down.toFixed(2)}</td><td>${r.billable.toFixed(2)}</td><td>${resultIcon(r)}</td>${checks(r,index)}</tr>`).join('')}</tbody></table></div>`:'<p>None</p>');
+  ?`<div class="invoice-scroll"><table class="invoice-table"><thead><tr><th>Invoice / Estimate</th><th>Date</th><th>Driver</th><th>Scheduled work</th><th>Scheduled hrs</th><th>Downtime hrs</th><th>Billable hrs</th><th>Result</th><th>Details</th>${columns}</tr></thead><tbody>${list.map((r,index)=>`<tr><td>${escape(r.invoiceNumber||"—")}<br><small>${escape(r.filename||"")}</small></td><td>${escape(r.date||'Unknown')}</td><td>${escape(r.driver||'Unknown')}</td><td>${escape(r.workType||"—")}</td><td>${r.scheduled.toFixed(2)}</td><td>${r.down.toFixed(2)}</td><td>${r.billable.toFixed(2)}</td><td>${resultIcon(r)}</td><td>${escape(r.reason)}</td>${checks(r,index)}</tr>`).join('')}</tbody></table></div>`:'<p>None</p>');
  }
  function applyReviewChoice(choice){
  const row=result?.reviewRows[choice.dataset.reviewRow];
@@ -334,7 +334,14 @@ if(typeof document==='undefined')return;
   const doc=documents[row.documentIndex];
   return {...row,invoiceNumber:doc.number.trim(),filename:doc.file?.name||''};
  });
- result=compare(billedRows,schedules,gaps,selected,start,end,workDays,jobTypes);result.reviewRows=result.billed.filter(r=>r.status==='Needs review');$('invoiceResults').innerHTML=resultTable('Verified dates',result.billed.filter(r=>r.status==='Verified'))+resultTable('Unverified dates',result.billed.filter(r=>r.status==='Unverified'))+resultTable('Needs review',result.reviewRows,true)+resultTable('Scheduled dates not billed in checked invoices',result.missing);$('invoiceExport').disabled=false;const marked=await markInvoiced(result.billed.filter(r=>r.status==='Verified'));message('Comparison complete. '+marked+' matched dates marked Invoiced. Review downtime before approving payment.');}catch(e){message('Could not verify invoice: '+e.message);}finally{setBusy(false);}
+ result=compare(billedRows,schedules,gaps,selected,start,end,workDays,jobTypes);
+ result.reviewRows=result.billed.filter(row=>row.status==='Verified'||row.status==='Needs review');
+ $('invoiceResults').innerHTML=resultTable('Review billed dates',result.reviewRows,true)
+  +resultTable('Unverified dates',result.billed.filter(row=>row.status==='Unverified'))
+  +resultTable('Scheduled dates not billed in checked invoices',result.missing);
+ $('invoiceExport').disabled=false;
+ message('Comparison complete. Approve the dates to mark Invoiced, then select Done. No dates have been marked.');
+ }catch(e){message('Could not verify invoice: '+e.message);}finally{setBusy(false);}
  };
  $('invoiceUninvoiced').onclick=async()=>{
  let start=$('invoiceStart').value,end=$('invoiceEnd').value;

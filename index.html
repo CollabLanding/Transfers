@@ -72,6 +72,8 @@ html[data-left-sidebar-access="false"] main.transfer-layout>.transfer-sidebar{di
  .packing-sign-row>span:first-child{font-size:7pt;white-space:nowrap}
  .packing-hazmat{margin-top:8px;font-size:8pt}
 }
+.board-sync{display:flex;align-items:center;gap:8px;padding:4px 12px;flex:0 0 auto;font-size:12px;color:var(--muted)}
+.board-sync button{min-height:26px;padding:3px 8px;font-size:12px}
 </style>
 <style>
 .pallet-number-field{position:relative;display:block;overflow:visible}
@@ -496,6 +498,7 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
  <div class="board-date-row"><div class="board-date-picker"><button id="title" class="schedule-date" type="button" title="Choose schedule date">Transfer Board</button><input id="boardDate" type="date" tabindex="-1" aria-label="Schedule date"></div></div>
  <div class="board-date-actions"><button id="prev" type="button" aria-label="Previous day">←</button><button id="today" type="button">Today</button><button id="duplicateDay" class="duplicate-day-btn" type="button">Duplicate Day</button><button id="next" type="button" aria-label="Next day">→</button></div>
  </div></div>
+    <div class="board-sync" data-permission="view_board"><button id="refreshTransferBoard" type="button">Refresh Board</button> <span id="boardSyncStatus" role="status"></span></div>
     <div id="gridWrap"><div id="grid"></div></div>
   </section>
   <aside class="right-sidebar">
@@ -552,9 +555,9 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
   <form id="loginForm" class="loginbox"><h1>Transfers</h1><p>Sign in to the transfer board.</p><input id="loginEmail" type="email" placeholder="Email" required><input id="loginPassword" type="password" placeholder="Password" required><button class="primary">Sign In</button><p id="loginMsg"></p></form>
 </div>
 <script src="board-interaction.js?v=20261117-interactions"></script>
-<script src="slot-status.js?v=20261210-full-box-outlines"></script>
+<script src="slot-status.js?v=20261215-board-sync"></script>
 <script src="chain-visual.js?v=20261110-free-drag"></script>
-<script src="board-links.js?v=20261202-profile-settings"></script>
+<script src="board-links.js?v=20261215-board-sync"></script>
 <script src="status-history.js?v=20261117-reopened-history"></script>
 <script src="editor-bubbles.js?v=20261009-vertical-bubbles"></script>
 <script src="driver-availability.js?v=20261012-overnight"></script>
@@ -571,7 +574,7 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 <script src="packing-slip.js?v=20261210-paste-height-preference"></script>
 <script src="board-scroll.js?v=20261117-personal-scroll"></script>
 <script src="page-settings.js?v=20261210-paste-height-preference"></script>
-<script src="app.js?v=20261210-full-box-outlines"></script>
+<script src="app.js?v=20261215-board-sync"></script>
 <script src="order-status.js?v=20261009-permissions"></script>
 <script src="recent-activity.js?v=20261208-recent-activity-pin"></script>
 <script src="duplicate-transfer.js?v=20261203-four-stops"></script>
