@@ -478,57 +478,63 @@
     updateOverrunWarnings();
   }
   function collect(){
-    const rows=[];
+    const rows=[],baseline=scheduleMap();
     let invalid=null;
     E.body.querySelectorAll("tr[data-driver]").forEach(tr=>{
       const driver=tr.dataset.driver;
       tr.querySelectorAll(".schedule-day-cell").forEach(cell=>{
+        const date=cell.dataset.date;
         const start=cell.querySelector(".shift-start").value;
         const end=cell.querySelector(".shift-end").value;
         if((start&&!end)||(!start&&end)){
-          invalid=invalid||driver+" on "+friendly(cell.dataset.date,{weekday:"long",month:"short",day:"numeric"});
+          invalid=invalid||driver+" on "+friendly(date,{weekday:"long",month:"short",day:"numeric"});
           return;
         }
-        {
-          rows.push({
-            driver_name:driver,
-            schedule_date:cell.dataset.date,
-            start_time:start||null,
-            end_time:end||null,
-            updated_by:user.id,
-            updated_by_name:userName(),
-            updated_at:new Date().toISOString()
-          });
-        }
+        const saved=baseline.get(driver+"|"+date);
+        if(start===String(saved?.start_time||"").slice(0,5)&&end===String(saved?.end_time||"").slice(0,5))return;
+        rows.push({
+          driver_name:driver,schedule_date:date,start_time:start||null,end_time:end||null,
+          expected_id:saved?.id??null,expected_updated_at:saved?.updated_at??null,updated_by_name:userName()
+        });
       });
     });
     return {rows,invalid};
   }
-  async function save(quiet=false){if(!window.TransfersAccess.can("driver_schedules"))return;
-    if(!live||!user)return false;
-    const savedRevision=editVersion;
-    const beforeRows=scheduleRows.map(r=>({...r}));
+  let savingSchedule=false;
+  async function save(quiet=false){
+    if(!window.TransfersAccess.can("driver_schedules")||!live||!user||savingSchedule)return false;
+    const savedRevision=editVersion,account=user.id,week=E.week.value;
+    const beforeRows=scheduleRows;
     const {rows,invalid}=collect();
     if(invalid){
       show("Enter both a start and end time for "+invalid+", or clear both fields.","error");
       return false;
     }
+    if(!rows.length){
+      setDirty(false);
+      if(!quiet)show("No schedule changes to save.");
+      if(refreshPending)requestScheduleRefresh();
+      return true;
+    }
+    savingSchedule=true;
     E.save.disabled=true;
     if(!quiet)show("Saving driver schedule…");
-    const start=E.week.value,end=addDays(start,6);
     try{
-      if(rows.length){
-        const ins=await sb.from("driver_schedules").upsert(rows,{onConflict:"driver_name,schedule_date"});
-        if(ins.error){show("Could not save schedule: "+ins.error.message,"error");return false}
-      }
-      // A user may keep typing while the save is in flight.
-      scheduleRows=rows;
+      const {data,error}=await sb.rpc("save_driver_schedule_changes",{p_changes:rows});
+      if(user?.id!==account||E.week.value!==week)return !error;
+      if(error)throw error;
+      const updated=new Map(data.map(row=>[row.driver_name+"|"+row.schedule_date,row]));
+      scheduleRows=beforeRows.filter(row=>!updated.has(row.driver_name+"|"+row.schedule_date)).concat(data);
       if(editVersion===savedRevision)setDirty(false);
-      recordScheduleChanges(beforeRows,rows);
+      recordScheduleChanges(beforeRows,scheduleRows);
       requestScheduleRefresh();
       if(!quiet)show(dirty?"Schedule saved. Newer edits still need saving.":"Driver schedule saved.","ok");
       return true;
+    }catch(error){
+      if(user?.id===account&&E.week.value===week)show("Could not save schedule: "+error.message,"error");
+      return false;
     }finally{
+      savingSchedule=false;
       E.save.disabled=false;
     }
   }
@@ -1015,7 +1021,7 @@
   E.thisWeek.onclick=()=>{if(dirty&&!confirm("Discard unsaved schedule changes?"))return;E.week.value=mondayOf(new Date());lastWeekValue=E.week.value;loadWeek()};
   E.week.onchange=()=>{const next=mondayOf(E.week.value);if(dirty&&!confirm("Discard unsaved schedule changes?")){E.week.value=lastWeekValue;return}E.week.value=next;lastWeekValue=next;loadWeek()};
   $("addDriver").onclick=()=>{location.href="driver-profile.html";};
-  E.save.onclick=save;
+  E.save.onclick=()=>save();
   E.reports.onclick=openReports;
   E.reportClose.onclick=closeReports;
   E.reportCancel.onclick=closeReports;

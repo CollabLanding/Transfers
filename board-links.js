@@ -44,7 +44,30 @@ window.createBoardLinks=function({sb,grid,getDate,getUser,getJobs,getStatuses,ap
  }
  function landing(key,raw){const all=nodes(),anchor=all.find(n=>n.key===key),members=group(key);if(!anchor)return raw;return Math.max(start-Math.min(...members.map(n=>n.start-anchor.start)),Math.min(end-Math.max(...members.map(n=>n.end-anchor.start)),raw))}
  function localEdges(){try{return JSON.parse(localStorage.getItem(storageKey)||'null')}catch{return null}}
- async function refresh(){const token=++loadToken;try{if(sb){const r=await sb.from('board_box_links').select('id,source_key,target_key');if(r.error)throw r.error;if(token!==loadToken)return;edges=r.data||[];if(pendingLink&&!edges.some(e=>e.source_key===pendingLink.source_key&&e.target_key===pendingLink.target_key))edges.push(pendingLink)}else{edges=localEdges()||getJobs().filter(r=>r.linked_next_id).map(r=>({source_key:'job:'+r.id,target_key:'job:'+r.linked_next_id}));localStorage.setItem(storageKey,JSON.stringify(edges))}ready=true;render()}catch(e){report('Could not load box links: '+e.message,'error')}}
+ async function refresh({quiet=false}={}){
+  const token=++loadToken;
+  try{
+   let next;
+   if(sb){
+    const r=await sb.from('board_box_links').select('id,source_key,target_key');
+    if(r.error)throw r.error;
+    if(token!==loadToken)return false;
+    next=r.data||[];
+    if(pendingLink&&!next.some(e=>e.source_key===pendingLink.source_key&&e.target_key===pendingLink.target_key))next.push(pendingLink);
+   }else{
+    next=localEdges()||getJobs().filter(r=>r.linked_next_id).map(r=>({source_key:'job:'+r.id,target_key:'job:'+r.linked_next_id}));
+    localStorage.setItem(storageKey,JSON.stringify(next));
+   }
+   const existing=new Map(edges.map(edge=>[edge.source_key,edge.target_key]));
+   const changed=!ready||next.length!==edges.length||next.some(edge=>existing.get(edge.source_key)!==edge.target_key);
+   edges=next;ready=true;
+   if(changed)render();
+   return true;
+  }catch(e){
+   if(!quiet)report('Could not load box links: '+e.message,'error');
+   return false;
+  }
+ }
  async function link(source,target){if(!window.TransfersAccess.can('link_boxes'))return;
   if(busy||!ready)return;busy=true;
   const previous=edges.slice();

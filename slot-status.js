@@ -166,15 +166,23 @@ window.createSlotStatuses = function ({sb, grid, getDate, getUser, report, start
     if(payload.driver===row.driver&&payload.start_minutes===row.start_minutes)return;
     await savePlacement(row,payload,'Status moved.');
   },true);
-  async function refresh() {
-    const requestedDate = getDate(), token = ++generation;
+  async function refresh({quiet=false}={}) {
+    const requestedDate = getDate(), token = ++generation, baseline=rows;
     date = requestedDate;
     try {
       const r = sb ? await sb.from(table).select('*').eq('scheduled_date', requestedDate) : {data: localRows().filter(r => r.scheduled_date === requestedDate)};
-      if (token !== generation || requestedDate !== getDate()) return;
+      if (token !== generation || requestedDate !== getDate() || baseline!==rows) return false;
       if (r.error) throw r.error;
-      rows = r.data || []; paint();
-    } catch (error) { if (token === generation) report('Could not load slot statuses: ' + error.message, 'error'); }
+      const next=r.data||[];
+      const existing=new Map(rows.map(row=>[row.id,JSON.stringify(row)]));
+      if(next.length!==rows.length||next.some(row=>existing.get(row.id)!==JSON.stringify(row))){
+        rows=next;paint();
+      }
+      return true;
+    } catch (error) {
+      if (!quiet&&token === generation) report('Could not load slot statuses: ' + error.message, 'error');
+      return false;
+    }
   }
   function bounds(s) { return {start_minutes: Math.min(s.anchor, s.last), end_minutes: Math.max(s.anchor, s.last) + 15}; }
   function preview() {
