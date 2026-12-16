@@ -15,7 +15,9 @@
     editor:null,editorTitle:null,editorTime:null,editorMsg:null,editorCancel:null,editorSave:null
   };
 
-  const STATUS_ORDER=["Planned","Waiting","Loading","Loaded","In Transit","On Site","Delivered"];
+  const STATUS_ORDER=["Planned","Waiting","Loading","Loaded","In Transit","On Site","Delivered","Cancelled"];
+  const isTerminal=status=>status==="Delivered"||status==="Cancelled";
+  const isTracked=status=>status!=="Planned"&&!isTerminal(status);
   const COLORS={
     "Planned":"#64748b",
     "Waiting":"#f97316",
@@ -23,7 +25,8 @@
     "Loaded":"#eab308",
     "In Transit":"#f2e85c",
     "On Site":"#d9e34f",
-    "Delivered":"#119447"
+    "Delivered":"#119447",
+    "Cancelled":"#dc2626"
   };
 
   let restoreFocus=null,editingChange=null,activeTransfer=null,activeHistory=null,loadToken=0;
@@ -106,7 +109,9 @@
     const lastChange=changes[changes.length-1];
     const deliveredChange=transfer.order_status==="Delivered"&&lastChange?.to==="Delivered"?lastChange:null;
     const deliveredAt=deliveredChange?.at||null;
-    const timelineEnd=deliveredAt||new Date();
+    const cancelledChange=transfer.order_status==="Cancelled"&&lastChange?.to==="Cancelled"?lastChange:null;
+    const cancelledAt=cancelledChange?.at||(transfer.order_status==="Cancelled"?(lastChange?.at||plannedAt):null);
+    const timelineEnd=cancelledAt||deliveredAt||new Date();
 
     const intervals=[];
     let status=changes[0]?.from||transfer.order_status||"Planned";
@@ -121,8 +126,7 @@
       }
 
       const end=change.at;
-      // Planned and Delivered are boundary markers, never duration intervals.
-      if(status!=="Planned"&&status!=="Delivered"){
+      if(isTracked(status)){
         intervals.push({status,start,end,startChangeId});
       }
 
@@ -131,7 +135,7 @@
       startChangeId=change.id;
     }
 
-    if(status!=="Planned"&&status!=="Delivered"&&timelineEnd>start){
+    if(isTracked(status)&&timelineEnd>start){
       intervals.push({status,start,end:timelineEnd,startChangeId});
     }
 
@@ -149,8 +153,8 @@
       intervals:merged,
       changes,
       timelineEnd,
-      boundaryEvents:changes.filter(change=>change.to==="Planned"||change.to==="Delivered"||change.from==="Delivered"),
-      markers:{plannedAt,plannedChangeId:plannedChange?.id??null,deliveredAt,deliveredChangeId:deliveredChange?.id??null}
+      boundaryEvents:changes.filter(change=>change.to==="Planned"||isTerminal(change.to)||isTerminal(change.from)),
+      markers:{plannedAt,plannedChangeId:plannedChange?.id??null,deliveredAt,deliveredChangeId:deliveredChange?.id??null,cancelledAt,cancelledChangeId:cancelledChange?.id??null}
     };
   }
 
@@ -221,18 +225,19 @@
     // Delivery/reset/reopening events remain visible without counting boundary
     // statuses as working durations. Each event retains its own edit target.
     for(const change of history.boundaryEvents||[]){
-      const reopened=change.from==="Delivered"&&change.to!=="Delivered";
+      const reopened=isTerminal(change.from)&&!isTerminal(change.to);
       const label=(reopened?"Reopened: ":"")+change.to+" · "+change.at.toLocaleString();
       const attrs=change.id?' data-history-edit-id="'+esc(change.id)+'" data-history-edit-status="'+esc(change.to)+'"':'';
       segments+='<button type="button" class="history-event-marker"'+attrs+' aria-label="'+esc(label)+'" title="'+esc(label)+'" style="left:'+pct(change.at.getTime())+'%;top:'+y(change.to)+'px;border-color:'+esc(COLORS[change.to]||"#7c3aed")+'"></button>';
     }
     const statusTimes={
       Planned:statusTimestamp(plannedAt),
-      Delivered:statusTimestamp(deliveredAt)
+      Delivered:statusTimestamp(deliveredAt),
+      Cancelled:statusTimestamp(markers.cancelledAt)
     };
 
     const labels=levels.map(status=>{
-      const markerId=status==="Planned"?markers.plannedChangeId:status==="Delivered"?markers.deliveredChangeId:null;
+      const markerId=status==="Planned"?markers.plannedChangeId:status==="Delivered"?markers.deliveredChangeId:status==="Cancelled"?markers.cancelledChangeId:null;
       const statusIntervals=intervals.filter(interval=>interval.status===status&&interval.startChangeId);
       const uniqueIntervalId=statusIntervals.length===1?statusIntervals[0].startChangeId:null;
       const editId=markerId||uniqueIntervalId;
@@ -265,7 +270,7 @@
       const status=E.status?.value||"Planned";
       const now=new Date();
       const start=new Date(now.getTime()-3600000);
-      graph({intervals:status==="Planned"?[]:[{status,start,end:now}],markers:{plannedAt:start,deliveredAt:null}},{job_number:"Transfer",order_status:status,created_at:start.toISOString()});
+      graph({intervals:isTracked(status)?[{status,start,end:now}]:[],markers:{plannedAt:start,cancelledAt:status==="Cancelled"?start:null}},{job_number:"Transfer",order_status:status,created_at:start.toISOString()});
       return;
     }
 

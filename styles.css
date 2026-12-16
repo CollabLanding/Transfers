@@ -57,6 +57,10 @@ main{grid-template-columns:380px minmax(0,1fr) 155px;align-items:start}
 .card.status-on-site .card-status{color:#4a5010}
 .card.status-delivered{background:#16b85a;border-color:#119447}
 .card.status-delivered .card-status{color:#14532d}
+.card.status-cancelled{background:#f87171;border-color:#b91c1c;color:#450a0a}
+.card.status-cancelled .card-status{color:#450a0a}
+html[data-theme="dark"] .card.status-cancelled{background:#991b1b;border-color:#f87171;color:#fff1f2}
+html[data-theme="dark"] .card.status-cancelled .card-status{color:#fff1f2}
 
 .driverhead[draggable="true"]{cursor:grab;user-select:none}
 .driverhead[draggable="true"]:active{cursor:grabbing}

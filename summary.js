@@ -27,7 +27,7 @@
     generation++;rows=[];visible=[];scope=null;el("reportResults").classList.add("hidden");
     el("driverSlot").innerHTML='<option value="">All driver slots</option>';busy(false);
   }
-  const jobStatuses=["Planned","Waiting","Loading","Loaded","In Transit","On Site","Delivered"];
+  const jobStatuses=["Planned","Waiting","Loading","Loaded","In Transit","On Site","Delivered","Cancelled"];
   const slotStatuses=["Driving","Yard Moves","Loading","Standby","Job Pushed","Custom"];
   function recordMarkup(list){
     if(!list.length)return '<tr><td colspan="9" class="summary-empty">No records match these filters.</td></tr>';

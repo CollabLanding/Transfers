@@ -11,7 +11,7 @@
       document.documentElement.dataset.theme=saved==="dark"?"dark":"light";
     }catch(_err){}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261210-full-box-outlines">
+  <link rel="stylesheet" href="styles.css?v=20261216-cancelled">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="edit-guard.js?v=20261016-rapid-saves"></script>
   <script src="config.js?v=20261009-permissions"></script>
@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="slot-status.css?v=20261111-centered-grips">
 <link rel="stylesheet" href="status-history.css?v=20261117-reopened-history">
 <script src="popup-dismiss.js?v=20261016" defer></script>
-<script src="site-language.js?v=20261203-pickup-drop" defer></script>
+<script src="site-language.js?v=20261216-cancelled" defer></script>
 <style>#form>.row>label{margin:7px 0}#form .driver-status-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}#form .driver-status-row label,#form .driver-status-row select{min-width:0}#form .route-row{display:flex;flex-direction:column;align-items:stretch;gap:5px;--route-columns:minmax(0,1fr) 77px 80px 43px}
 #form .route-stop-row,#form .route-column-head{display:grid;grid-template-columns:var(--route-columns);align-items:center;gap:5px;min-width:0}
 #form .route-column-head{color:var(--muted);font-size:11px;font-weight:700}
@@ -393,6 +393,7 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
               <option value="In Transit">In Transit</option>
               <option value="On Site">On Site</option>
               <option value="Delivered">Delivered</option>
+              <option value="Cancelled">Cancelled</option>
             </select>
           </label>
         </div>
@@ -558,7 +559,7 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 <script src="slot-status.js?v=20261215-board-sync"></script>
 <script src="chain-visual.js?v=20261110-free-drag"></script>
 <script src="board-links.js?v=20261215-board-sync"></script>
-<script src="status-history.js?v=20261117-reopened-history"></script>
+<script src="status-history.js?v=20261216-cancelled"></script>
 <script src="editor-bubbles.js?v=20261009-vertical-bubbles"></script>
 <script src="driver-availability.js?v=20261012-overnight"></script>
 <dialog id="packingSlip" aria-labelledby="packingTitle">
@@ -575,7 +576,6 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 <script src="board-scroll.js?v=20261117-personal-scroll"></script>
 <script src="page-settings.js?v=20261210-paste-height-preference"></script>
 <script src="app.js?v=20261215-board-sync"></script>
-<script src="order-status.js?v=20261009-permissions"></script>
 <script src="recent-activity.js?v=20261208-recent-activity-pin"></script>
 <script src="duplicate-transfer.js?v=20261203-four-stops"></script>
 <script src="duplicate-day.js?v=20261203-four-stops"></script>

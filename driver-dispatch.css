@@ -30,6 +30,8 @@ article { overflow-wrap: anywhere; }
 .route { font-weight: 650; }
 .notes { white-space: pre-wrap; }
 .job-status { color: #a8daff; font-weight: 650; }
+.job-cancelled { background: #7f1d1d; border-color: #f87171; color: #fff1f2; }
+.job-cancelled .job-status { color: #fff1f2; }
 .urgent { color: #ffaaa1; }
 .actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .8rem; }
 button, textarea {

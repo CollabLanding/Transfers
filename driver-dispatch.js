@@ -347,7 +347,7 @@
         schedule.append(statusCard(box));
         continue;
       }
-      const card=element("article","");
+      const card=element("article","",job.status==="Cancelled"?"job-cancelled":"");
       const heading=element("div","","job-heading");
       heading.append(element("h2","Move #"+(job.move_number??"—")+" · "+timeLabel(job.time)),
         element("span",job.status,"job-status"));
@@ -393,7 +393,8 @@
           if(done)row.append(element("span",pickup?"Picked up":"Delivered","stop-done"));
           else if(!final&&index===completed&&stages.includes(job.status)){
             row.append(button(pickup?"Mark picked up":"Mark delivered",()=>deliverStop(job,index+1,stop,pickup),"primary"));
-          }else if(index!==completed)row.append(element("span","Pending","detail"));
+          }else if(job.status==="Cancelled")row.append(element("span","Cancelled","detail"));
+          else if(index!==completed)row.append(element("span","Pending","detail"));
           progress.append(row);
         }
         card.append(progress);
