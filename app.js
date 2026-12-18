@@ -360,7 +360,7 @@ function renderBoard(){
  const date=E.boardDate.value,day=items.filter(x=>x.scheduled_date===date),laneDrivers=orderedUniq([...drivers,...day.map(x=>x.driver)]).filter(name=>driverVisibleOnDate(name,date));
  E.title.textContent=new Date(date+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"});
  const planningStart=today(),planningEnd=add(planningStart,6);
- const planningTotal=items.filter(x=>{const d=String(x.scheduled_date||"");return String(x.driver||"").trim().toLowerCase()==="planning"&&d>=planningStart&&d<=planningEnd}).length;
+ const planningTotal=items.filter(x=>{const d=String(x.scheduled_date||"");return x.order_status!=="Cancelled"&&String(x.driver||"").trim().toLowerCase()==="planning"&&d>=planningStart&&d<=planningEnd}).length;
  const planningTotalEl=document.getElementById("planningMonthTotal");if(planningTotalEl)planningTotalEl.innerHTML='Orders in Planning: <strong>'+planningTotal+'</strong>';
  renderRouteDriverStatuses();
  E.grid.innerHTML="";
@@ -596,7 +596,7 @@ function flushLiveLanes(){
   const entries=items.filter(x=>x.scheduled_date===date&&x.driver===lane.dataset.driver&&timeToMin(x.scheduled_time)>=GRID_START&&timeToMin(x.scheduled_time)<GRID_END);
   layoutLaneCards(entries).forEach(entry=>lane.appendChild(makeCard(entry.x,entry.top,entry.height,entry.stacked)));
  }
- const start=today(),end=add(start,6),total=items.filter(x=>String(x.driver||"").trim().toLowerCase()==="planning"&&x.scheduled_date>=start&&x.scheduled_date<=end).length;
+ const start=today(),end=add(start,6),total=items.filter(x=>x.order_status!=="Cancelled"&&String(x.driver||"").trim().toLowerCase()==="planning"&&x.scheduled_date>=start&&x.scheduled_date<=end).length;
  const metric=document.getElementById("planningMonthTotal");if(metric)metric.innerHTML='Orders in Planning: <strong>'+total+'</strong>';
  boxLinks.render();window.TransferEditors?.render();
 }
