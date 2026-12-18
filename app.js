@@ -238,10 +238,26 @@ function renderRouteDriverStatuses(job=items.find(item=>item.id===E.edit.value))
  update($("destinationDriverStatus"),job?.destination===E.destination.value?status.destination:null);
 }
 
+function syncDockSelect(select,location,value=select.value,keepSaved=false){
+ const selected=String(value??"");
+ const choices=window.TransferDocks.options(location);
+ const keepExisting=keepSaved||select.dataset.location===location;
+ const options=choices.map(number=>new Option(window.TransferDocks.label(location,number),String(number)));
+ if(keepExisting&&selected&&!choices.includes(Number(selected))){
+  options.push(new Option(window.TransferDocks.label(location,selected)+" (saved)",selected));
+ }
+ select.replaceChildren(new Option("—","",true),...options);
+ select.value=options.some(option=>option.value===selected)?selected:"";
+ select.dataset.location=location;
+}
+function syncDockOptions(){
+ syncDockSelect(E.dock,E.origin.value);
+ syncDockSelect(E.destinationDock,E.destination.value);
+}
 function renderOptions(){let dv=E.driver.value||"Planning",ov=E.origin.value,tv=E.destination.value;fillSelect(E.driver,drivers,"Select driver","Add a Driver…","__add_driver__",window.TransfersAccess.role==="Vendor"?"Planning":dv);E.driver.disabled=window.TransfersAccess.role==="Vendor";fillSelect(E.origin,locations,"Select origin","Add a Location…","__add_location__",ov);fillSelect(E.destination,locations,"Select destination","Add a Location…","__add_location__",tv);for(const {location} of stopFields){
  fillSelect(location,locations,"Select location","Add a Location…","__add_location__",location.value);
  location.options[0].disabled=false;
-}renderRouteDriverStatuses()}
+}syncDockOptions();renderRouteDriverStatuses()}
 const activeUserRows=new Map();
 let activeUsersSignature="",presenceRemovalTimer=null;
 const PRESENCE_GRACE_MS=15000;
@@ -412,7 +428,7 @@ function makeCard(x,visualTop=null,visualHeight=null,stacked=false){
  b.style.height=((Number.isFinite(visualHeight)?visualHeight:cardHeightPx(x))-1)+"px";
  b.innerHTML=(x.urgent?'<span class="urgent-tape" aria-hidden="true"></span>':'')+
    '<span class="card-topline"><span class="card-status">'+esc(transferStatusLabel(x))+'</span>'+'<span class="card-move">Move #'+esc(x.move_number??"—")+'</span></span>'+
-   '<small class="card-route">'+route.map(([location,dock])=>esc(compactLocation(location))+(dock==null?"":'<sup class="card-route-dock" aria-label="Dock '+esc(dock)+'">'+esc(dock)+'</sup>')).join(" → ")+'</small>'+
+   '<small class="card-route">'+route.map(([location,dock])=>esc(compactLocation(location))+(dock==null?"":'<sup class="card-route-dock" aria-label="'+esc(window.TransferDocks.describe(location,dock))+'">'+esc(window.TransferDocks.label(location,dock))+'</sup>')).join(" → ")+'</small>'+
    '<b class="card-job">'+esc(x.job_number)+'</b>'+
    (x.order_status==="In Transit"&&x.departure_eta?'<small class="card-maps-attribution" translate="no">Google Maps</small>':'')+
    '<span class="card-pallet"><span class="card-pallet-count'+(Number(x.pallet_count)===1?' singular':'')+'">'+esc(x.pallet_count)+'</span></span>'+
@@ -755,7 +771,7 @@ function addTypedStop(type){
  stop.location.focus();
 }
 function reset(){setAdditionalStop(false);window.EditGuard?.unpin('transfers');transferInfoBaseline=null;closeStatusEditor();E.form.reset();E.origin.value="";E.destination.value="";window.PackingSlip?.load(null);E.edit.value="";E.date.value=E.boardDate.value;E.time.value="08:00";E.duration.value="60";if(E.status)E.status.value="Planned";if(E.urgent)E.urgent.checked=false;E.formTitle.textContent="Build Transfer Load";E.save.textContent="Add Transfer";E.del.classList.add("hidden");E.cancel.classList.add("hidden");E.jobMessages?.classList.add("hidden");E.statusHistory?.classList.add("hidden");window.closeStatusHistory?.();E.statusHistoryScreen?.classList.add("hidden");renderOptions();msg("");window.TransfersAccess.apply();publishEditorPresence()}
-function edit(id,discardChecked=false){if(!window.TransfersAccess.can("edit_load"))return;let x=items.find(i=>i.id===String(id));if(!x)return;if(!discardChecked){if(E.edit.value===String(id)&&E.slotStatusEditor.classList.contains("hidden"))return;if(!confirmEditorTransition())return;}closeStatusEditor();window.EditGuard?.unpin("transfers");window.EditGuard?.pin("transfers",x);E.edit.value=x.id;E.date.value=x.scheduled_date;E.time.value=x.scheduled_time;E.duration.value=String(x.duration_minutes);renderOptions();E.driver.value=x.driver;E.origin.value=x.origin;E.destination.value=x.destination;setAdditionalStop(stopFields.findLastIndex(({locationKey})=>x[locationKey])+1);for(const {location,type,locationKey,typeKey} of stopFields){location.value=x[locationKey]||"";type.value=x[typeKey]||"";}E.dock.value=x.dock_number==null?"":String(x.dock_number);E.destinationDock.value=x.destination_dock_number==null?"":String(x.destination_dock_number);window.PackingSlip?window.PackingSlip.load(x.packing_slip,x.pallet_count):(E.pallet.value=x.pallet_count);E.job.value=x.job_number;E.status.value=x.order_status||"Planned";if(E.urgent)E.urgent.checked=Boolean(x.urgent);E.formTitle.replaceChildren(document.createTextNode("Transfer Info"),document.createTextNode(" Move #"+(x.move_number??"—")));E.save.textContent="Update";E.del.classList.remove("hidden");E.cancel.classList.remove("hidden");E.jobMessages?.classList.remove("hidden");E.statusHistory?.classList.remove("hidden");transferInfoBaseline=transferInfoValues();renderRouteDriverStatuses(x);createdByMessage(x);window.TransfersAccess.apply();publishEditorPresence()}
+function edit(id,discardChecked=false){if(!window.TransfersAccess.can("edit_load"))return;let x=items.find(i=>i.id===String(id));if(!x)return;if(!discardChecked){if(E.edit.value===String(id)&&E.slotStatusEditor.classList.contains("hidden"))return;if(!confirmEditorTransition())return;}closeStatusEditor();window.EditGuard?.unpin("transfers");window.EditGuard?.pin("transfers",x);E.edit.value=x.id;E.date.value=x.scheduled_date;E.time.value=x.scheduled_time;E.duration.value=String(x.duration_minutes);renderOptions();E.driver.value=x.driver;E.origin.value=x.origin;E.destination.value=x.destination;setAdditionalStop(stopFields.findLastIndex(({locationKey})=>x[locationKey])+1);for(const {location,type,locationKey,typeKey} of stopFields){location.value=x[locationKey]||"";type.value=x[typeKey]||"";}syncDockSelect(E.dock,x.origin,x.dock_number,true);syncDockSelect(E.destinationDock,x.destination,x.destination_dock_number,true);window.PackingSlip?window.PackingSlip.load(x.packing_slip,x.pallet_count):(E.pallet.value=x.pallet_count);E.job.value=x.job_number;E.status.value=x.order_status||"Planned";if(E.urgent)E.urgent.checked=Boolean(x.urgent);E.formTitle.replaceChildren(document.createTextNode("Transfer Info"),document.createTextNode(" Move #"+(x.move_number??"—")));E.save.textContent="Update";E.del.classList.remove("hidden");E.cancel.classList.remove("hidden");E.jobMessages?.classList.remove("hidden");E.statusHistory?.classList.remove("hidden");transferInfoBaseline=transferInfoValues();renderRouteDriverStatuses(x);createdByMessage(x);window.TransfersAccess.apply();publishEditorPresence()}
 async function openTransferEditor(id,{reveal=false}={}){
   if(!window.TransfersAccess.can("view_board"))return;
   let x=items.find(i=>String(i.id)===String(id));
@@ -916,7 +932,7 @@ async function remove(){if(!window.TransfersAccess.can("delete_load"))return;let
 function managedChange(kind,select){if(select.value==="__add_driver__")openOption("driver",select);else if(select.value==="__add_location__")openOption("location",select)}
 function openOption(kind,select){if(!window.TransfersAccess.can(kind==="driver"?"driver_profiles":"locations")){select.value="";return}optionContext={kind,select};E.optionTitle.textContent=kind==="driver"?"Add a Driver":"Add a Location";E.optionLabel.firstChild.textContent=kind==="driver"?"Driver Name":"Building / Location Name";E.optionName.value="";optionMsg("");E.optionModal.classList.remove("hidden");setTimeout(()=>E.optionName.focus(),0)}
 function closeOption(){if(optionContext?.select&&optionContext.select.value.startsWith("__"))optionContext.select.value="";optionContext=null;E.optionModal.classList.add("hidden");optionMsg("")}
-async function addOption(ev){ev.preventDefault();if(!optionContext)return;const value=E.optionName.value.trim(),kind=optionContext.kind,list=kind==="driver"?drivers:locations;if(!value){optionMsg("Enter a name.","error");return}const existing=list.find(x=>x.toLowerCase()===value.toLowerCase());if(existing){renderOptions();optionContext.select.value=existing;closeOption();return}if(live){const table=kind==="driver"?"transfer_drivers":"transfer_locations",payload={name:value,created_by:user.id,created_by_name:name()};if(kind==="driver")payload.sort_order=drivers.length;const r=await sb.from(table).insert(payload).select("name").single();if(r.error){optionMsg("Could not add option: "+r.error.message,"error");return}}if(kind==="driver")drivers=orderedUniq([...drivers,value]);else locations=uniq([...locations,value]);if(!live)saveLocal();const target=optionContext.select;renderOptions();target.value=value;closeOption();renderBoard()}
+async function addOption(ev){ev.preventDefault();if(!optionContext)return;const value=E.optionName.value.trim(),kind=optionContext.kind,list=kind==="driver"?drivers:locations;if(!value){optionMsg("Enter a name.","error");return}const existing=list.find(x=>x.toLowerCase()===value.toLowerCase());if(existing){renderOptions();optionContext.select.value=existing;syncDockOptions();closeOption();return}if(live){const table=kind==="driver"?"transfer_drivers":"transfer_locations",payload={name:value,created_by:user.id,created_by_name:name()};if(kind==="driver")payload.sort_order=drivers.length;const r=await sb.from(table).insert(payload).select("name").single();if(r.error){optionMsg("Could not add option: "+r.error.message,"error");return}}if(kind==="driver")drivers=orderedUniq([...drivers,value]);else locations=uniq([...locations,value]);if(!live)saveLocal();const target=optionContext.select;renderOptions();target.value=value;syncDockOptions();closeOption();renderBoard()}
 let initializedSessionUser=null,sessionQueue=Promise.resolve();
 function session(s){
  const next=sessionQueue.then(()=>applySession(s),()=>applySession(s));
@@ -1009,7 +1025,7 @@ stopFields.forEach(({location,remove},index)=>{
  };
 });
 E.form.querySelector(".route-row").addEventListener("change",()=>renderRouteDriverStatuses());
-E.form.onsubmit=submit;E.del.onclick=remove;E.slotStatusSave.onclick=saveStatusNotes;E.slotStatusCancel.onclick=()=>{closeStatusEditor();publishEditorPresence()};E.slotStatusClose.onclick=()=>{closeStatusEditor();publishEditorPresence()};E.cancel.onclick=reset;E.driver.onchange=()=>managedChange("driver",E.driver);E.origin.onchange=()=>managedChange("location",E.origin);E.destination.onchange=()=>managedChange("location",E.destination);E.optionForm.onsubmit=addOption;E.optionClose.onclick=closeOption;E.optionCancel.onclick=closeOption;E.optionModal.addEventListener("click",e=>{if(e.target===E.optionModal)closeOption()});
+E.form.onsubmit=submit;E.del.onclick=remove;E.slotStatusSave.onclick=saveStatusNotes;E.slotStatusCancel.onclick=()=>{closeStatusEditor();publishEditorPresence()};E.slotStatusClose.onclick=()=>{closeStatusEditor();publishEditorPresence()};E.cancel.onclick=reset;E.driver.onchange=()=>managedChange("driver",E.driver);E.origin.onchange=()=>{managedChange("location",E.origin);syncDockSelect(E.dock,E.origin.value,"")};E.destination.onchange=()=>{managedChange("location",E.destination);syncDockSelect(E.destinationDock,E.destination.value,"")};E.optionForm.onsubmit=addOption;E.optionClose.onclick=closeOption;E.optionCancel.onclick=closeOption;E.optionModal.addEventListener("click",e=>{if(e.target===E.optionModal)closeOption()});
 E.title.addEventListener("click",()=>{
  try{if(typeof E.boardDate.showPicker==="function"){E.boardDate.showPicker();return}}catch(_err){}
  E.boardDate.classList.add("date-fallback");E.boardDate.focus();

@@ -300,7 +300,7 @@
   let locationRequest=0;
 
   function locationButton(job,name,dock){
-    return button(dock?name+" dock "+dock:name,
+    return button(dock?name+" · "+window.TransferDocks.describe(name,dock):name,
       ()=>openLocation(job,name),"driver-location-link",{readOnly:true});
   }
 

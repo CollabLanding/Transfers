@@ -77,14 +77,14 @@ function makeCard(x,top,height,stacked){
  const statusLabel=transferStatusLabel(x);
  const dockInHeader=x.dock_number!=null&&x.order_status!=="In Transit";
  const route=[x.origin,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4,x.destination].filter(Boolean).map(compactLocation).join(" → ");
- const routeLabel=x.dock_number!=null&&!dockInHeader?[route,"Dock "+x.dock_number].filter(Boolean).join(" · "):route;
+ const routeLabel=x.dock_number!=null&&!dockInHeader?[route,window.TransferDocks.describe(x.origin,x.dock_number)].filter(Boolean).join(" · "):route;
  const b=document.createElement("article");b.className="card status-"+String(x.order_status||"Planned").toLowerCase().replace(/\s+/g,"-")+(x.urgent?" urgent":"")+(stacked?" visually-stacked":"")+(dockInHeader?" has-dock":"");
  b.style.top=top+"px";b.style.height=(height-1)+"px";
  const deadlineText=(d,t)=>[d?new Date(d+"T12:00:00").toLocaleDateString(undefined,{month:"numeric",day:"numeric"}):"",t?fmt(t):""].filter(Boolean).join(" ");
  const deadlines=[["PU",deadlineText(x.pickup_by_date,x.pickup_by_time)],["DL",deadlineText(x.deliver_by_date,x.deliver_by_time)]].filter(([,s])=>s);
  if(deadlines.length)b.classList.add("has-deadlines");
- b.innerHTML=(x.urgent?'<span class="urgent-tape" aria-hidden="true"></span>':'')+'<span class="card-topline"><span class="card-status">'+esc(statusLabel)+'</span>'+(dockInHeader?'<span class="card-dock">Dock '+esc(x.dock_number)+'</span>':'')+'<span class="card-move">Move #'+esc(x.move_number??"—")+'</span></span><small class="card-route">'+esc(routeLabel)+'</small><b class="card-job">'+esc(x.job_number)+'</b><span class="card-pallet"><span class="card-pallet-count'+(Number(x.pallet_count)===1?' singular':'')+'">'+esc(x.pallet_count)+'</span></span>'+(deadlines.length?'<span class="card-deadlines">'+deadlines.map(([k,v])=>'<span>'+k+': '+esc(v)+'</span>').join("")+'</span>':"");
- b.title=[statusLabel,"Move #"+x.move_number,[x.origin,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4,x.destination].filter(Boolean).join(" → "),x.job_number,x.pallet_count+(Number(x.pallet_count)===1?" Pallet":" Pallets"),x.dock_number!=null?"Dock "+x.dock_number:""].filter(Boolean).join("\n");return b;
+ b.innerHTML=(x.urgent?'<span class="urgent-tape" aria-hidden="true"></span>':'')+'<span class="card-topline"><span class="card-status">'+esc(statusLabel)+'</span>'+(dockInHeader?'<span class="card-dock">'+esc(window.TransferDocks.describe(x.origin,x.dock_number))+'</span>':'')+'<span class="card-move">Move #'+esc(x.move_number??"—")+'</span></span><small class="card-route">'+esc(routeLabel)+'</small><b class="card-job">'+esc(x.job_number)+'</b><span class="card-pallet"><span class="card-pallet-count'+(Number(x.pallet_count)===1?' singular':'')+'">'+esc(x.pallet_count)+'</span></span>'+(deadlines.length?'<span class="card-deadlines">'+deadlines.map(([k,v])=>'<span>'+k+': '+esc(v)+'</span>').join("")+'</span>':"");
+ b.title=[statusLabel,"Move #"+x.move_number,[x.origin,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4,x.destination].filter(Boolean).join(" → "),x.job_number,x.pallet_count+(Number(x.pallet_count)===1?" Pallet":" Pallets"),x.dock_number!=null?window.TransferDocks.describe(x.origin,x.dock_number):""].filter(Boolean).join("\n");return b;
 }
 function render(data){
  const scroll={x:wrap.scrollLeft,y:wrap.scrollTop};driverSchedule=data.schedules||[];grid.replaceChildren();
