@@ -1051,6 +1051,26 @@ document.addEventListener("keydown",unlockAudio,{once:true});
 updateScheduleClock();
 setInterval(updateScheduleClock,1000);
 setInterval(updateCurrentTimeLine,30000);
+const recoveryButton=document.getElementById("forgotPassword");
+recoveryButton.addEventListener("click",async()=>{
+  const field=document.getElementById("loginEmail"),message=document.getElementById("loginMsg");
+  message.textContent="";
+  if(!field.reportValidity()){field.focus();return;}
+  if(!sb){message.textContent="Password recovery is unavailable in demo mode.";return;}
+  recoveryButton.disabled=true;
+  message.textContent="Requesting password reset…";
+  try{
+    const {error}=await sb.auth.resetPasswordForEmail(field.value.trim(),{
+      redirectTo:new URL("password.html",location.href).href
+    });
+    if(error)throw error;
+    message.textContent="If an account exists for that email, you’ll receive a password reset link.";
+  }catch{
+    message.textContent="Could not request a password reset. Try again in a few minutes.";
+  }finally{
+    recoveryButton.disabled=false;
+  }
+});
 E.loginForm.onsubmit=async e=>{e.preventDefault();E.loginMsg.textContent="Signing in…";let r=await sb.auth.signInWithPassword({email:E.loginEmail.value.trim(),password:E.loginPassword.value});E.loginMsg.textContent=r.error?r.error.message:""};
 (async()=>{E.boardDate.value=today();E.date.value=today();E.time.value="08:00";E.duration.value="60";if(!live){E.mode.hidden=false;user={id:"demo-user",email:"Local preview mode",user_metadata:{display_name:"Demo User"}};profile={display_name:"Demo User"};renderUsers([{display_name:"Demo User"}]);loadLocal();renderOptions();renderBoard();boxLinks.refresh();return}let s=await sb.auth.getSession();await session(s.data.session);sb.auth.onAuthStateChange((_e,s)=>{setTimeout(()=>{session(s).catch(error=>msg("Could not refresh session: "+error.message,"error"))},0)})})();
 })();
