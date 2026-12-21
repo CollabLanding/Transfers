@@ -326,6 +326,43 @@
     locationDetails.replaceChildren(list);
   }
 
+  const driverTrailerDialog=get("driverTrailerDialog");
+  const trailerFeedback=get("driverTrailerFeedback"),trailerSave=get("driverTrailerSave"),trailerCancel=get("driverTrailerCancel");
+  const driverTrailerPicker=window.createTransferTrailerPicker(get("driverTrailerPicker"),async()=>{
+    const {data,error}=await sb.rpc("get_transfer_trailer_catalog");
+    if(error)throw error;
+    return data;
+  });
+  let trailerJob=null,trailerSaving=false;
+  function openDriverTrailer(job){
+    if(preview||busy||trailerSaving)return;
+    trailerJob=job;
+    get("driverTrailerTitle").textContent="Trailer · Move #"+(job.move_number??"—");
+    trailerFeedback.textContent="";
+    driverTrailerPicker.load(job.trailer_number,true);
+    driverTrailerDialog.showModal();
+    get("driverTrailerInput").focus();
+  }
+  trailerCancel.onclick=()=>driverTrailerDialog.close();
+  driverTrailerDialog.addEventListener("cancel",event=>{if(trailerSaving)event.preventDefault()});
+  get("driverTrailerForm").onsubmit=async event=>{
+    event.preventDefault();
+    if(preview||trailerSaving||!trailerJob)return;
+    const job=trailerJob,selected=driverTrailerPicker.value();
+    trailerSaving=true;
+    trailerSave.disabled=trailerCancel.disabled=true;
+    trailerFeedback.textContent="Saving trailer…";
+    try{
+      const {error}=await sb.rpc("set_my_driver_trailer",{
+        p_id:job.id,p_trailer_number:selected,p_previous_trailer:job.trailer_number??null
+      });
+      if(error)throw error;
+      driverTrailerDialog.close();
+      feedback.textContent=selected?"Trailer "+selected+" saved.":"Trailer cleared.";
+      await refresh();
+    }catch(error){trailerFeedback.textContent=error.message||"Unable to save trailer.";}
+    finally{trailerSaving=false;trailerSave.disabled=trailerCancel.disabled=false;}
+  };
   function render(data){
     const serialized=JSON.stringify(data);
     if(serialized===previous)return;
@@ -361,6 +398,11 @@
       });
       card.append(heading,routeLine,
         element("p",job.pallets+(Number(job.pallets)===1?" pallet":" pallets"),"detail"));
+      if(!preview&&!["Delivered","Cancelled"].includes(job.status)){
+        card.append(button(job.trailer_number?"Trailer "+job.trailer_number:"Select trailer",()=>openDriverTrailer(job),"driver-trailer-button"));
+      }else if(job.trailer_number){
+        card.append(element("p","Trailer "+job.trailer_number,"detail"));
+      }
       if(job.urgent)card.append(element("p","Urgent","urgent"));
       if(job.notes)card.append(element("p",job.notes,"notes"));
 
@@ -444,7 +486,7 @@
     const date=boardDate.format(new Date());
     const [jobs,statuses]=await Promise.all([
       sb.from("transfers")
-        .select("id,move_number,time:scheduled_time,status:order_status,origin,origin_dock:dock_number,stop1:additional_stop,stop2:additional_stop_2,stop3:additional_stop_3,stop4:additional_stop_4,stop_type,stop_type_2,stop_type_3,stop_type_4,destination,destination_dock:destination_dock_number,pallets:pallet_count,notes:job_number,urgent,stops_delivered:driver_stops_delivered,revision:edit_revision,eta_leg_index")
+        .select("id,move_number,time:scheduled_time,status:order_status,origin,origin_dock:dock_number,stop1:additional_stop,stop2:additional_stop_2,stop3:additional_stop_3,stop4:additional_stop_4,stop_type,stop_type_2,stop_type_3,stop_type_4,destination,destination_dock:destination_dock_number,trailer_number,pallets:pallet_count,notes:job_number,urgent,stops_delivered:driver_stops_delivered,revision:edit_revision,eta_leg_index")
         .eq("driver",slot).eq("scheduled_date",date).order("scheduled_time").order("move_number").order("id"),
       sb.from("transfer_slot_statuses")
         .select("start_minutes,end_minutes,status,custom_title,notes")

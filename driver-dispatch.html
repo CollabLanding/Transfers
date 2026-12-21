@@ -12,7 +12,15 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script defer src="transfer-docks.js?v=20261218"></script>
-  <script defer src="driver-dispatch.js?v=20261218-yard-docks"></script>
+  <script defer src="transfer-trailer-picker.js?v=20261221-selected"></script>
+  <script defer src="driver-dispatch.js?v=20261221-driver-trailer"></script>
+  <style>
+    #driverTrailerPicker{position:relative;margin:8px 0}
+    #driverTrailerInput{width:100%;box-sizing:border-box}
+    #driverTrailerOptions{max-height:34vh;overflow:auto;list-style:none;padding:0;margin:4px 0}
+    #driverTrailerOptions li{padding:8px;border-radius:6px;cursor:pointer}
+    #driverTrailerOptions li:hover,#driverTrailerOptions li[aria-selected=true]{background:#29394a}
+  </style>
 </head>
 <body>
   <main>
@@ -50,6 +58,18 @@
     </form>
     <section id="driverJobs" aria-label="Today’s schedule"></section>
   </main>
+  <dialog id="driverTrailerDialog" aria-labelledby="driverTrailerTitle">
+    <h2 id="driverTrailerTitle">Select trailer</h2>
+    <form id="driverTrailerForm">
+      <div id="driverTrailerPicker">
+        <input id="driverTrailerInput" type="text" aria-label="Trailer" placeholder="Type a trailer number" role="combobox" aria-autocomplete="list" aria-controls="driverTrailerOptions" aria-expanded="false" autocomplete="off" spellcheck="false">
+        <ul id="driverTrailerOptions" role="listbox" aria-label="Trailers" hidden></ul>
+        <div role="status"></div>
+      </div>
+      <p id="driverTrailerFeedback" role="status"></p>
+      <div class="actions"><button id="driverTrailerCancel" type="button">Cancel</button><button id="driverTrailerSave" type="submit" class="primary">Save Trailer</button></div>
+    </form>
+  </dialog>
   <dialog id="driverLocationDialog" aria-labelledby="driverLocationTitle">
     <h2 id="driverLocationTitle"></h2>
     <div id="driverLocationDetails" aria-live="polite"></div>
