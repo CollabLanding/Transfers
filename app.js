@@ -940,12 +940,32 @@ function managedChange(kind,select){if(select.value==="__add_driver__")openOptio
 function openOption(kind,select){if(!window.TransfersAccess.can(kind==="driver"?"driver_profiles":"locations")){select.value="";return}optionContext={kind,select};E.optionTitle.textContent=kind==="driver"?"Add a Driver":"Add a Location";E.optionLabel.firstChild.textContent=kind==="driver"?"Driver Name":"Building / Location Name";E.optionName.value="";optionMsg("");E.optionModal.classList.remove("hidden");setTimeout(()=>E.optionName.focus(),0)}
 function closeOption(){if(optionContext?.select&&optionContext.select.value.startsWith("__"))optionContext.select.value="";optionContext=null;E.optionModal.classList.add("hidden");optionMsg("")}
 async function addOption(ev){ev.preventDefault();if(!optionContext)return;const value=E.optionName.value.trim(),kind=optionContext.kind,list=kind==="driver"?drivers:locations;if(!value){optionMsg("Enter a name.","error");return}const existing=list.find(x=>x.toLowerCase()===value.toLowerCase());if(existing){renderOptions();optionContext.select.value=existing;syncDockOptions();closeOption();return}if(live){const table=kind==="driver"?"transfer_drivers":"transfer_locations",payload={name:value,created_by:user.id,created_by_name:name()};if(kind==="driver")payload.sort_order=drivers.length;const r=await sb.from(table).insert(payload).select("name").single();if(r.error){optionMsg("Could not add option: "+r.error.message,"error");return}}if(kind==="driver")drivers=orderedUniq([...drivers,value]);else locations=uniq([...locations,value]);if(!live)saveLocal();const target=optionContext.select;renderOptions();target.value=value;syncDockOptions();closeOption();renderBoard()}
+const teamOnline=$("teamOnline"),teamOnlineToggle=$("teamOnlineToggle"),teamChatMenu=$("teamChatMenu");
+let teamOnlineAccount=null;
+function updateTeamOnlineLabel(){
+ teamOnlineToggle.textContent=teamOnline.open?"Collapse":"Expand";
+}
+function setTeamOnlineAccount(id){
+ if(teamOnlineAccount===id)return;
+ teamOnlineAccount=id;
+ teamOnline.open=false;
+ if(id)try{teamOnline.open=localStorage.getItem("transfers-online-expanded:"+id)==="true"}catch{}
+ updateTeamOnlineLabel();
+}
+teamOnline.addEventListener("toggle",updateTeamOnlineLabel);
+teamOnlineToggle.addEventListener("click",()=>{
+ teamOnline.open=!teamOnline.open;
+ if(teamOnlineAccount)try{localStorage.setItem("transfers-online-expanded:"+teamOnlineAccount,String(teamOnline.open))}catch{}
+ updateTeamOnlineLabel();
+ teamChatMenu.open=false;
+ teamChatMenu.querySelector("summary").focus();
+});
 let initializedSessionUser=null,sessionQueue=Promise.resolve();
 function session(s){
  const next=sessionQueue.then(()=>applySession(s),()=>applySession(s));
  sessionQueue=next.catch(()=>{});return next;
 }
-async function applySession(s){await window.TransfersAccess.ready;if(await window.TransfersAccess.refresh(s)==="Driver")return;if(!s?.user){boardCatchup=null;lastBoardSync=null;boardScheduleDate="";boardSyncStatus("");boardRefresh.disabled=false;initializedSessionUser=null;renderUsers([],true);boxLinks.reset();slotStatuses.reset();user=null;editorPresenceReady=false;if(presence){await sb.removeChannel(presence);presence=null;}if(dataChannel){await sb.removeChannel(dataChannel);dataChannel=null;}window.TransferEditors?.setLocal(null);window.TransferEditors?.sync([]);E.login.classList.remove("hidden");return}if(initializedSessionUser===s.user.id&&user?.id===s.user.id){user=s.user;return}if(user?.id!==s.user.id)renderUsers([],true);user=s.user;E.login.classList.add("hidden");E.signout.classList.remove("hidden");let r=await sb.from("profiles").select("display_name,bubble_color").eq("id",user.id).maybeSingle();profile=r.data||{display_name:user.email?.split("@")[0]||"User"};E.me.textContent=String(name()).split("@")[0];E.email.textContent=user.email||"";await loadData();if(!window.TransfersAccess.can("view_board")){initializedSessionUser=user.id;reset();return}await slotStatuses.refresh();await boxLinks.refresh();await subscribe();initializedSessionUser=user.id;
+async function applySession(s){await window.TransfersAccess.ready;if(await window.TransfersAccess.refresh(s)==="Driver")return;setTeamOnlineAccount(s?.user?.id||null);if(!s?.user){boardCatchup=null;lastBoardSync=null;boardScheduleDate="";boardSyncStatus("");boardRefresh.disabled=false;initializedSessionUser=null;renderUsers([],true);boxLinks.reset();slotStatuses.reset();user=null;editorPresenceReady=false;if(presence){await sb.removeChannel(presence);presence=null;}if(dataChannel){await sb.removeChannel(dataChannel);dataChannel=null;}window.TransferEditors?.setLocal(null);window.TransferEditors?.sync([]);E.login.classList.remove("hidden");return}if(initializedSessionUser===s.user.id&&user?.id===s.user.id){user=s.user;return}if(user?.id!==s.user.id)renderUsers([],true);user=s.user;E.login.classList.add("hidden");E.signout.classList.remove("hidden");let r=await sb.from("profiles").select("display_name,bubble_color").eq("id",user.id).maybeSingle();profile=r.data||{display_name:user.email?.split("@")[0]||"User"};E.me.textContent=String(name()).split("@")[0];E.email.textContent=user.email||"";await loadData();if(!window.TransfersAccess.can("view_board")){initializedSessionUser=user.id;reset();return}await slotStatuses.refresh();await boxLinks.refresh();await subscribe();initializedSessionUser=user.id;
  const job=new URLSearchParams(location.search).get("job");
  if(job)await openTransferEditor(job,{reveal:true});
 }

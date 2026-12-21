@@ -366,12 +366,13 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 .team-online summary,.team-chat-menu summary{display:flex;align-items:center;gap:4px;cursor:pointer;list-style:none;white-space:nowrap;font-size:11px;color:var(--text);padding:4px 6px;border:1px solid var(--line);border-radius:7px}
 .team-online summary::-webkit-details-marker,.team-chat-menu summary::-webkit-details-marker{display:none}
 .team-online-dot{width:7px;height:7px;border-radius:50%;background:#49a66c}
-.team-online-list,.team-chat-menu>button{position:absolute;top:calc(100% + 4px);right:0;z-index:35}
+.team-online-list,.team-chat-menu-actions{position:absolute;top:calc(100% + 4px);right:0;z-index:35}
 .team-online-list{width:min(200px,70vw);padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 .team-online-list .active-users-list{max-height:160px;overflow:auto}
 .team-online-list .access-users-link{display:block;margin-top:6px;font-size:11px}
-.team-chat-menu>button{white-space:nowrap;background:var(--panel);color:var(--text)}
-.team-chat-menu:not(:has(#clearChat:not(.hidden):not([data-access-denied="true"]))){display:none}
+.team-chat-menu-actions{white-space:nowrap;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.team-chat-menu-actions button{display:block;width:100%;text-align:left}
+.team-chat-menu:not(:has(#clearChat:not(.hidden):not([data-access-denied="true"]),#teamOnlineToggle:not([data-access-denied="true"]))){display:none}
 main.transfer-layout>.right-sidebar>.team-panel:not([data-chat-resized]):has(#chatHistory:not([data-access-denied="true"])){height:100%}
 .team-panel:not([data-chat-resized]) .chat-history{flex:1 1 auto;height:auto}
 .team-panel .chat-history,.team-panel .chat-form,.team-panel .chat-heading{min-height:0}
@@ -539,16 +540,19 @@ main.transfer-layout>.right-sidebar>.team-panel:not([data-chat-resized]):has(#ch
       <div class="chat-heading">
         <h2 data-permission="chat">Team Chat</h2>
         <div class="team-panel-controls">
-          <details class="team-online" data-permission="active_users">
+          <details id="teamOnline" class="team-online" data-permission="active_users">
             <summary><span class="team-online-dot" aria-hidden="true"></span><span id="activeUsersCount">0</span> online</summary>
             <div class="team-online-list">
               <div id="active" class="active-users-list"><div class="active-empty">Connecting…</div></div>
               <a href="users.html" class="access-users-link" data-admin-only>Manage users</a>
             </div>
           </details>
-          <details class="team-chat-menu" data-permission="chat">
+          <details id="teamChatMenu" class="team-chat-menu" data-permission="chat active_users">
             <summary aria-label="Chat options">⋯</summary>
-            <button id="clearChat" class="chat-clear hidden" type="button">Clear Chat</button>
+            <div class="team-chat-menu-actions">
+              <button id="teamOnlineToggle" type="button" data-permission="active_users">Expand</button>
+              <button id="clearChat" class="chat-clear hidden" type="button">Clear Chat</button>
+            </div>
           </details>
         </div>
       </div>
@@ -619,7 +623,7 @@ main.transfer-layout>.right-sidebar>.team-panel:not([data-chat-resized]):has(#ch
 <script src="page-settings.js?v=20261210-paste-height-preference"></script>
 <script src="transfer-docks.js?v=20261218"></script>
 <script src="transfer-trailer-picker.js?v=20261221-selected"></script>
-<script src="app.js?v=20261221-saved-trailer"></script>
+<script src="app.js?v=20261221-online-default"></script>
 <script src="recent-activity.js?v=20261208-recent-activity-pin"></script>
 <script src="duplicate-transfer.js?v=20261203-four-stops"></script>
 <script src="duplicate-day.js?v=20261203-four-stops"></script>
