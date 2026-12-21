@@ -26,7 +26,15 @@
 #form .route-column-head>:first-child{padding-inline-start:10px}
 #form .route-column-head>:is(:nth-child(2),:last-child){padding-inline-start:5px}
 #form .additional-stop-row{display:grid;gap:5px}
-#form .route-add-stop-field{margin:3px 0 7px}
+#form .route-add-stop-field{margin:3px 0 7px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#transferTrailerPicker{position:relative;margin-left:auto;min-width:0;width:min(170px,100%)}
+#transferTrailerPicker input{box-sizing:border-box;width:100%;padding-right:24px}
+.transfer-trailer-input{position:relative}
+.transfer-trailer-input::after{content:"⌄";position:absolute;right:8px;top:50%;transform:translateY(-50%);pointer-events:none}
+#transferTrailerOptions{position:absolute;z-index:30;inset:100% 0 auto;margin:3px 0 0;padding:4px;list-style:none;max-height:200px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+#transferTrailerOptions li{padding:6px 8px;cursor:pointer}
+#transferTrailerOptions li:hover,#transferTrailerOptions li[aria-selected=true]{background:var(--line)}
+#transferTrailerMessage{font-size:11px;color:var(--muted)}
 #addPickup,#addDrop{padding:8px 6px;white-space:nowrap;font-size:12px}
 #form .route-stop-row select{width:100%;min-width:0;font-size:12px}
 #form .route-stop-row select:not(:first-child){padding-inline:5px 15px;background-size:7px 5px;background-position:right 4px center}
@@ -437,7 +445,13 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
             <span class="route-status" id="destinationDriverStatus">—</span>
             <select aria-label="Drop dock" id="destinationDock"><option value="">—</option></select>
           </div>
-          <div class="route-add-stop-field"><button id="addPickup" type="button" aria-controls="additionalStopRow">Add Pickup</button> <button id="addDrop" type="button" aria-controls="additionalStopRow">Add Drop</button></div>
+          <div class="route-add-stop-field"><button id="addPickup" type="button" aria-controls="additionalStopRow">Add Pickup</button> <button id="addDrop" type="button" aria-controls="additionalStopRow">Add Drop</button>
+            <div id="transferTrailerPicker" hidden>
+              <div class="transfer-trailer-input"><input type="text" aria-label="Trailer" placeholder="Select trailer" role="combobox" aria-autocomplete="list" aria-controls="transferTrailerOptions" aria-expanded="false" autocomplete="off" spellcheck="false"></div>
+              <ul id="transferTrailerOptions" role="listbox" aria-label="Trailers" hidden></ul>
+              <div id="transferTrailerMessage" role="status"></div>
+            </div>
+          </div>
         </div>
         <div class="row job-row">
           <input id="pallet" type="hidden" value="0">
@@ -576,7 +590,8 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 <script src="board-scroll.js?v=20261117-personal-scroll"></script>
 <script src="page-settings.js?v=20261210-paste-height-preference"></script>
 <script src="transfer-docks.js?v=20261218"></script>
-<script src="app.js?v=20261218-planning-count"></script>
+<script src="transfer-trailer-picker.js?v=20261221"></script>
+<script src="app.js?v=20261221-trailer-picker"></script>
 <script src="recent-activity.js?v=20261208-recent-activity-pin"></script>
 <script src="duplicate-transfer.js?v=20261203-four-stops"></script>
 <script src="duplicate-day.js?v=20261203-four-stops"></script>
