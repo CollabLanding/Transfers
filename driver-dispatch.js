@@ -335,10 +335,11 @@
   });
   let trailerJob=null,trailerSaving=false;
   function openDriverTrailer(job){
-    if(preview||busy||trailerSaving)return;
+    if(busy||trailerSaving)return;
     trailerJob=job;
     get("driverTrailerTitle").textContent="Trailer · Move #"+(job.move_number??"—");
-    trailerFeedback.textContent="";
+    trailerFeedback.textContent=preview?"Read-only preview.":"";
+    trailerSave.disabled=preview;
     driverTrailerPicker.load(job.trailer_number,true);
     driverTrailerDialog.showModal();
     get("driverTrailerInput").focus();
@@ -398,8 +399,8 @@
       });
       card.append(heading,routeLine,
         element("p",job.pallets+(Number(job.pallets)===1?" pallet":" pallets"),"detail"));
-      if(!preview&&!["Delivered","Cancelled"].includes(job.status)){
-        card.append(button(job.trailer_number?"Trailer "+job.trailer_number:"Select trailer",()=>openDriverTrailer(job),"driver-trailer-button"));
+      if(!["Delivered","Cancelled"].includes(job.status)){
+        card.append(button(job.trailer_number?"Trailer "+job.trailer_number:"Select trailer",()=>openDriverTrailer(job),"driver-trailer-button",{readOnly:true}));
       }else if(job.trailer_number){
         card.append(element("p","Trailer "+job.trailer_number,"detail"));
       }
