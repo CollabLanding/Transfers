@@ -372,9 +372,12 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 .team-online-list .access-users-link{display:block;margin-top:6px;font-size:11px}
 .team-chat-menu>button{white-space:nowrap;background:var(--panel);color:var(--text)}
 .team-chat-menu:not(:has(#clearChat:not(.hidden):not([data-access-denied="true"]))){display:none}
-.team-panel:has(#chatList>.chat-empty:only-child) .chat-history{height:auto!important}
-.team-panel:has(#chatList>.chat-empty:only-child) .chat-empty{min-height:44px}
-.team-panel:has(#chatList>.chat-empty:only-child) .chat-resize{display:none}
+main.transfer-layout>.right-sidebar>.team-panel:not([data-chat-resized]):has(#chatHistory:not([data-access-denied="true"])){height:100%}
+.team-panel:not([data-chat-resized]) .chat-history{flex:1 1 auto;height:auto}
+.team-panel .chat-history,.team-panel .chat-form,.team-panel .chat-heading{min-height:0}
+.team-panel .chat-form,.team-panel .chat-heading{flex-shrink:0}
+.team-panel .chat-empty{min-height:44px}
+.team-panel .chat-resize{z-index:1}
 .chat-panel{--chat-grip-width:24px}
 #chatResize::after{width:var(--chat-grip-width)}
 #chatList{padding-inline:0;scrollbar-gutter:stable both-edges}
@@ -622,7 +625,7 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 <script src="duplicate-day.js?v=20261203-four-stops"></script>
 <script src="theme.js?v=20261009-permissions"></script>
 <script src="chat-typing.js?v=20261014"></script>
-<script src="chat.js?v=20261221-combined-team-panel"></script>
+<script src="chat.js?v=20261221-full-height-team-panel"></script>
 <script src="user-profile.js?v=20261202-driver-preview"></script>
 
 <script>
