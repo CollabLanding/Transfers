@@ -369,10 +369,9 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 .team-online-list,.team-chat-menu-actions{position:absolute;top:calc(100% + 4px);right:0;z-index:35}
 .team-online-list{width:min(200px,70vw);padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 .team-online-list .active-users-list{max-height:160px;overflow:auto}
-.team-online-list .access-users-link{display:block;margin-top:6px;font-size:11px}
 .team-chat-menu-actions{white-space:nowrap;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
-.team-chat-menu-actions button{display:block;width:100%;text-align:left}
-.team-chat-menu:not(:has(#clearChat:not(.hidden):not([data-access-denied="true"]),#teamOnlineToggle:not([data-access-denied="true"]))){display:none}
+.team-chat-menu-actions :is(button,a){display:block;width:100%;box-sizing:border-box;text-align:left;text-decoration:none}
+.team-chat-menu:not(:has(#clearChat:not(.hidden):not([data-access-denied="true"]),#teamOnlineToggle:not([data-access-denied="true"]),#teamManageUsers:not([hidden]):not([data-access-denied="true"]))){display:none}
 main.transfer-layout>.right-sidebar>.team-panel:not([data-chat-resized]):has(#chatHistory:not([data-access-denied="true"])){height:100%}
 .team-panel:not([data-chat-resized]) .chat-history{flex:1 1 auto;height:auto}
 .team-panel .chat-history,.team-panel .chat-form,.team-panel .chat-heading{min-height:0}
@@ -544,7 +543,6 @@ main.transfer-layout>.right-sidebar>.team-panel:not([data-chat-resized]):has(#ch
             <summary><span class="team-online-dot" aria-hidden="true"></span><span id="activeUsersCount">0</span> online</summary>
             <div class="team-online-list">
               <div id="active" class="active-users-list"><div class="active-empty">Connecting…</div></div>
-              <a href="users.html" class="access-users-link" data-admin-only>Manage users</a>
             </div>
           </details>
           <details id="teamChatMenu" class="team-chat-menu" data-permission="chat active_users">
@@ -552,6 +550,7 @@ main.transfer-layout>.right-sidebar>.team-panel:not([data-chat-resized]):has(#ch
             <div class="team-chat-menu-actions">
               <button id="teamOnlineToggle" class="chat-clear" type="button" data-permission="active_users">Expand</button>
               <button id="clearChat" class="chat-clear hidden" type="button">Clear Chat</button>
+              <a id="teamManageUsers" class="chat-clear" href="users.html" data-admin-only hidden>Manage Users</a>
             </div>
           </details>
         </div>
