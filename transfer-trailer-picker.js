@@ -11,7 +11,13 @@ window.createTransferTrailerPicker=(root,loadCatalog)=>{
     active=-1;
     message.textContent="";
   }
-  function choose(value){selected=value;close();}
+  function choose(value){
+    selected=value;
+    close();
+  }
+  function matchingTrailer(){
+    return query&&catalog.find(number=>number.toLowerCase()===query.toLowerCase());
+  }
   function render(){
     if(!isOpen())return;
     const matches=catalog.filter(number=>number.toLowerCase().includes(query.toLowerCase()));
@@ -62,15 +68,23 @@ window.createTransferTrailerPicker=(root,loadCatalog)=>{
       render();
     }else if(event.key==="Enter"&&isOpen()){
       event.preventDefault();
-      const option=list.children[active]||Array.from(list.children).find(item=>item.dataset.value.toLowerCase()===query.toLowerCase()&&query);
+      const option=list.children[active];
+      const exact=matchingTrailer();
       if(option)choose(option.dataset.value);
+      else if(exact)choose(exact);
     }
   });
-  list.addEventListener("mousedown",event=>event.preventDefault());
+  list.addEventListener("pointerdown",event=>{
+    if(event.target.closest('[role="option"]'))event.preventDefault();
+  });
   list.addEventListener("click",event=>{
     const option=event.target.closest('[role="option"]');
     if(option)choose(option.dataset.value);
   });
-  input.addEventListener("blur",close);
+  input.addEventListener("blur",()=>{
+    const exact=isOpen()&&matchingTrailer();
+    if(exact)choose(exact);
+    else close();
+  });
   return {load(value,visible){selected=value||"";root.hidden=!visible;close()},value:()=>selected||null};
 };
