@@ -280,6 +280,24 @@
       .subscribe();
   }
 
+  function locationShareText(){
+    const name=E.name.value.trim()||E.original.value;
+    const address=E.address.value.trim();
+    const cityState=[E.city.value.trim(),E.state.value.trim()].filter(Boolean).join(", ");
+    const contact=E.contactName.value.trim(),phone=E.contactNumber.value.trim();
+    return [name,address,cityState,contact&&"Contact: "+contact,phone&&"Phone: "+phone].filter(Boolean).join("\n");
+  }
+  $("copyLocation")?.addEventListener("click",async()=>{
+    const details=locationShareText();
+    if(!details)return;
+    try{
+      await navigator.clipboard.writeText(details);
+      show("Location details copied.","ok");
+    }catch{
+      window.prompt("Copy location details",details);
+    }
+  });
+
   E.select.onchange=()=>setDetails(locations.find(row=>row.name===E.select.value)||null);
   E.form.onsubmit=async event=>{event.preventDefault();await save()};
   E.del.onclick=remove;
