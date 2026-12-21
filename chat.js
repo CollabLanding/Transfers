@@ -18,21 +18,35 @@
   function setupChatResize(){
     if(!resizeHandle||!history)return ()=>{};
     const min=Number(resizeHandle.getAttribute("aria-valuemin"));
-    const max=Number(resizeHandle.getAttribute("aria-valuemax"));
-    const defaultHeight=Number(resizeHandle.getAttribute("aria-valuenow"));
+    const panel=history.closest(".chat-panel"),sidebar=panel.parentElement;
     let accountId=null,drag;
     const storageKey=()=>"transfers-chat-height:"+accountId;
+    const maximumHeight=()=>Math.max(min,Math.floor(sidebar.clientHeight-(panel.offsetHeight-history.offsetHeight)));
+    const updateResizeValue=()=>{
+      resizeHandle.setAttribute("aria-valuemax",String(maximumHeight()));
+      resizeHandle.setAttribute("aria-valuenow",String(Math.max(min,history.offsetHeight)));
+    };
     const saveHeight=()=>{
       if(!accountId)return;
-      try{localStorage.setItem(storageKey(),resizeHandle.getAttribute("aria-valuenow"))}catch{}
+      try{
+        if(panel.hasAttribute("data-chat-resized"))localStorage.setItem(storageKey(),history.style.height.replace("px",""));
+        else localStorage.removeItem(storageKey());
+      }catch{}
     };
     const setHeight=height=>{
       const pinned=list.scrollHeight-list.scrollTop-list.clientHeight<=2;
-      const size=Math.min(max,Math.max(min,Math.round(height)));
-      history.style.height=size+"px";
-      resizeHandle.setAttribute("aria-valuenow",String(size));
+      const max=maximumHeight();
+      const size=height==null?null:Math.min(max,Math.max(min,Math.round(height)));
+      panel.toggleAttribute("data-chat-resized",size!=null);
+      history.style.height=size==null?"":size+"px";
+      updateResizeValue();
       if(pinned)list.scrollTop=list.scrollHeight;
     };
+    if(typeof ResizeObserver!=="undefined"){
+      const observer=new ResizeObserver(updateResizeValue);
+      observer.observe(history);
+      observer.observe(sidebar);
+    }
     resizeHandle.addEventListener("pointerdown",event=>{
       if(!event.isPrimary||event.button!==0)return;
       drag={id:event.pointerId,y:event.clientY,height:history.offsetHeight};
@@ -48,7 +62,7 @@
     });
     resizeHandle.addEventListener("keydown",event=>{
       const height=history.offsetHeight;
-      const sizes={ArrowUp:height+16,ArrowDown:height-16,Home:min,End:max};
+      const sizes={ArrowUp:height+16,ArrowDown:height-16,Home:min,End:null};
       if(!Object.hasOwn(sizes,event.key))return;
       event.preventDefault();
       setHeight(sizes[event.key]);
@@ -58,11 +72,11 @@
       if(accountId===id)return;
       accountId=id;
       drag=null;
-      let height=defaultHeight;
+      let height=null;
       if(accountId){
         try{
           const saved=Number(localStorage.getItem(storageKey()));
-          if(Number.isInteger(saved)&&saved>=min&&saved<=max)height=saved;
+          if(Number.isInteger(saved)&&saved>=min)height=saved;
         }catch{}
       }
       setHeight(height);
