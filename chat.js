@@ -162,7 +162,7 @@
 
   function render(){
     if(!messages.length){
-      list.innerHTML='<div class="chat-empty">No messages yet.<br>Start the conversation.</div>';
+      list.innerHTML='<div class="chat-empty">No messages yet.</div>';
       return;
     }
     list.innerHTML=messages.map(row=>{
