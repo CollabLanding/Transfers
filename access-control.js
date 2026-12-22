@@ -1,5 +1,6 @@
 (()=>{
  const config=window.TRANSFERS_CONFIG||{},sb=window.supabase.createClient(config.supabaseUrl,config.supabaseAnonKey);
+ window.watchLatestBoardSession?.(sb);
  const driverFeatures=["driver_schedules","copy_schedules","driver_profiles","driver_phones","repeat_schedules","driver_reports","driver_activity"];
  const page=location.pathname.split("/").pop()||"index.html";
  let role=null,permissions={},userId=null,generation=0,signature=null;

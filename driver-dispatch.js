@@ -1,6 +1,7 @@
 (async()=>{
   const {supabaseUrl,supabaseAnonKey}=window.TRANSFERS_CONFIG;
   const sb=window.supabase.createClient(supabaseUrl,supabaseAnonKey);
+  window.watchLatestBoardSession?.(sb);
   const preview=new URLSearchParams(location.search).get("preview")==="1";
   const get=id=>document.getElementById(id);
   const schedule=get("driverJobs"), feedback=get("driverFeedback"), dateLabel=get("driverDate");
