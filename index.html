@@ -369,13 +369,12 @@ body.printing-packing-slip{height:auto!important;overflow:visible!important;back
 .team-online-list,.team-chat-menu-actions{position:absolute;top:calc(100% + 4px);right:0;z-index:35}
 .team-online-list{width:min(200px,70vw);padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 .team-online-list .active-users-list{max-height:160px;overflow:auto}
-.team-panel .chat-heading:has(.team-online[open]:not([data-access-denied="true"])){display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 5px}
+.team-panel .chat-heading:has(.team-online[open]:not([data-access-denied="true"])){display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 5px;border-bottom:1px solid var(--line);padding-bottom:8px}
 .chat-heading:has(.team-online[open]:not([data-access-denied="true"])) :is(.team-panel-controls,.team-online[open]){display:contents}
 .team-online[open]::details-content{display:contents}
 .chat-heading:has(.team-online[open]:not([data-access-denied="true"])) .team-online summary{grid-area:1 / 2}
 .chat-heading:has(.team-online[open]:not([data-access-denied="true"])) .team-chat-menu{grid-area:1 / 3}
 .team-online[open] .team-online-list{position:static;grid-area:2 / 1 / 3 / -1;width:auto;z-index:auto}
-.chat-heading:has(.team-online[open]:not([data-access-denied="true"])) h2{grid-area:3 / 1 / 4 / -1;border-top:1px solid var(--line);padding-top:8px}
 
 .team-chat-menu-actions{white-space:nowrap;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 .team-chat-menu-actions :is(button,a):not([hidden]){display:block;width:100%;box-sizing:border-box;text-align:left;text-decoration:none}
@@ -545,7 +544,6 @@ main.transfer-layout>.right-sidebar>.team-panel:not([data-chat-resized]):has(#ch
     <section class="panel chat-panel team-panel" aria-label="Team chat and active users" data-permission="chat active_users">
       <div id="chatResize" class="chat-resize" role="separator" tabindex="0" aria-label="Resize Team Chat" aria-controls="chatHistory" aria-valuemin="96" aria-valuemax="640" aria-valuenow="148" data-permission="chat"></div>
       <div class="chat-heading">
-        <h2 data-permission="chat">Team Chat</h2>
         <div class="team-panel-controls">
           <details id="teamOnline" class="team-online" data-permission="active_users">
             <summary><span class="team-online-dot" aria-hidden="true"></span><span id="activeUsersCount">0</span> online</summary>
