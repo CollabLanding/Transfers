@@ -211,6 +211,17 @@ html[data-theme="dark"] .schedule-day-cell .open-downtime,body.dark-theme .sched
   <div class="modalhead"><h2 id="invoiceTitle">Invoicing</h2><div class="invoice-heading-actions"><button type="button" id="invoiceUninvoiced">Check Uninvoiced Days</button><button type="button" id="invoiceClose" class="iconbtn" aria-label="Close Invoicing">×</button></div></div>
   <p class="invoice-help">Compare carrier charges with saved driver schedules and nonbillable downtime. Files are read on this device.</p>
   <div class="invoice-upload"><div id="invoiceFileGroup"><label for="invoiceChoose">Invoice PDFs or images</label><div class="invoice-file-row"><button id="invoiceChoose" type="button">Choose Files</button><input id="invoiceFile" class="hidden" type="file" tabindex="-1" multiple accept="application/pdf,image/png,image/jpeg,image/webp,image/bmp"></div></div><button id="invoiceRead" type="button">Read Invoices</button></div>
+  <div class="invoice-actions">
+   <label for="invoiceCompany">Company <select id="invoiceCompany"><option value="">All companies (optional)</option></select></label>
+   <button id="invoiceAddCompany" type="button" aria-controls="invoiceCompanyForm">Add Company</button>
+  </div>
+  <form id="invoiceCompanyForm" hidden>
+   <div class="invoice-actions">
+    <label>Company name<input id="invoiceCompanyName" type="text" maxlength="100" required autocomplete="off"></label>
+    <label>Drivers <select id="invoiceCompanyDrivers" multiple size="4"></select></label>
+    <button id="invoiceSaveCompany" type="submit">Save Company</button>
+   </div>
+  </form>
   <div id="invoiceDocuments"></div>
   <div class="invoice-period"><label>Period start<input type="date" id="invoiceStart"></label><label>Period end<input type="date" id="invoiceEnd"></label></div>
   <details open><summary>Drivers to check for dates missing from these invoices</summary><div id="invoiceDrivers"></div></details>
@@ -303,7 +314,7 @@ html[data-theme="dark"] .schedule-day-cell .open-downtime,body.dark-theme .sched
 <script src="theme.js?v=20261009-permissions"></script>
 <script src="user-profile.js?v=20261202-profile-settings"></script>
 <script src="visitor-share.js?v=20261022-simple" defer></script>
-<script src="invoicing.js?v=20261215-safe-review"></script>
+<script src="invoicing.js?v=20261224-company-filter"></script>
 </body>
 </html>
 
