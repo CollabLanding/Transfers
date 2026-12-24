@@ -89,6 +89,59 @@ if(typeof document==='undefined')return;
  const sb=window.supabase.createClient(C.supabaseUrl,C.supabaseAnonKey);
  let drivers=[],rows=[],result=null,busy=false,revision=0,documents=[];
  const documentList=$('invoiceDocuments');
+ const company=$('invoiceCompany'),companyForm=$('invoiceCompanyForm');
+ const gps='GPS Logistics',mx='MX Solutions';
+ const mxDrivers=new Set(['anthony wanguku','joseph makibia']);
+ let companies=[];
+ const isMx=d=>[d.name,d.full_name].some(name=>mxDrivers.has(norm(name)));
+ const assignedNames=()=>new Set(companies.flatMap(item=>item.driver_names));
+ function companyDrivers(){
+  if(!company.value)return drivers;
+  if(company.value===mx)return drivers.filter(isMx);
+  const names=company.value===gps?assignedNames():new Set(companies.find(item=>item.name===company.value)?.driver_names||[]);
+  return drivers.filter(d=>!isMx(d)&&(company.value===gps?!names.has(d.name):names.has(d.name)));
+ }
+ function renderCompanyOptions(){
+  const previous=company.value;
+  company.replaceChildren(new Option('All companies (optional)',''),...[gps,mx,...companies.map(item=>item.name)].map(name=>new Option(name,name)));
+  if([...company.options].some(option=>option.value===previous))company.value=previous;
+ }
+ function renderDriverChecks(checkCompany=false){
+  const checked=new Set([...$('invoiceDrivers').querySelectorAll('input:checked')].map(el=>el.value));
+  $('invoiceDrivers').innerHTML=companyDrivers().map(d=>`<label><input type="checkbox" value="${escape(d.name)}" ${checkCompany||checked.has(d.name)?'checked':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</label>`).join('');
+ }
+ function changeCompany(){
+  invalidate();
+  for(const row of rows)if(!row.driver)row.driver=matchDriver(row.source,companyDrivers());
+  renderDriverChecks(Boolean(company.value));
+  renderRows();
+ }
+ company.onchange=()=>{changeCompany();message('');};
+ $('invoiceAddCompany').onclick=()=>{
+  if(!companyForm.hidden){companyForm.hidden=true;return;}
+  const assigned=assignedNames();
+  $('invoiceCompanyDrivers').replaceChildren(...drivers.filter(d=>!isMx(d)&&!assigned.has(d.name)&&d.is_active!==false).map(d=>new Option(d.name,d.name)));
+  companyForm.hidden=false;
+  $('invoiceCompanyName').focus();
+ };
+ companyForm.onsubmit=async event=>{
+  event.preventDefault();
+  if(busy)return;
+  const name=$('invoiceCompanyName').value.trim();
+  if(!name||[gps,mx,...companies.map(item=>item.name)].some(value=>value.toLowerCase()===name.toLowerCase())){
+   message('Enter a company name that is not already listed.');return;
+  }
+  const driver_names=[...$('invoiceCompanyDrivers').selectedOptions].map(option=>option.value);
+  setBusy(true);
+  try{
+   const {data,error}=await sb.from('invoice_companies').insert({name,driver_names}).select('name,driver_names').single();
+   if(error)throw error;
+   companies.push(data);renderCompanyOptions();company.value=name;
+   companyForm.reset();companyForm.hidden=true;changeCompany();
+   message(name+' added.');
+  }catch(error){message('Could not add company: '+error.message);}
+  finally{setBusy(false);}
+ };
 
  function renderDocuments(){
   documentList.innerHTML=documents.map((doc,index)=>`<section class="invoice-document">
@@ -148,13 +201,13 @@ if(typeof document==='undefined')return;
  function invalidate(){revision++;result=null;$('invoiceResults').replaceChildren();$('invoiceExport').disabled=true;}
  function setBusy(v){
   busy=v;
-  ['invoiceChoose','invoiceRead','invoiceUninvoiced','invoiceCheck','invoiceFile','invoiceStart','invoiceEnd','invoiceDone'].forEach(id=>$(id).disabled=v);
+  ['invoiceChoose','invoiceRead','invoiceUninvoiced','invoiceCheck','invoiceFile','invoiceStart','invoiceEnd','invoiceDone','invoiceCompany','invoiceAddCompany','invoiceCompanyName','invoiceCompanyDrivers','invoiceSaveCompany'].forEach(id=>$(id).disabled=v);
   for(const id of ['invoiceRows','invoiceDrivers','invoiceDocuments','invoiceResults']){
    $(id).querySelectorAll('input,select,textarea,button').forEach(node=>node.disabled=v);
   }
  }
  function renderRows(){
- $('invoiceRows').innerHTML=rows.map((r,i)=>`<tr><td>${escape(documents[r.documentIndex].number||"Missing")}<br><small>${escape(documents[r.documentIndex].file?.name||"")}</small></td><td><input type="date" aria-label="Billed date ${i+1}" data-row="${i}" data-field="date" value="${escape(r.date)}"></td><td><select aria-label="Driver ${i+1}" data-row="${i}" data-field="driver"><option value="">Select driver</option>${drivers.map(d=>`<option value="${escape(d.name)}" ${d.name===r.driver?'selected':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</option>`).join('')}</select></td><td class="invoice-source">${escape(r.source)}</td><td><button type="button" data-remove="${i}" aria-label="Remove billed row ${i+1}">×</button></td></tr>`).join('');
+ $('invoiceRows').innerHTML=rows.map((r,i)=>`<tr><td>${escape(documents[r.documentIndex].number||"Missing")}<br><small>${escape(documents[r.documentIndex].file?.name||"")}</small></td><td><input type="date" aria-label="Billed date ${i+1}" data-row="${i}" data-field="date" value="${escape(r.date)}"></td><td><select aria-label="Driver ${i+1}" data-row="${i}" data-field="driver"><option value="">Select driver</option>${r.driver&&!companyDrivers().some(d=>d.name===r.driver)?`<option value="${escape(r.driver)}" selected>${escape(r.driver)} (outside company)</option>`:''}${companyDrivers().map(d=>`<option value="${escape(d.name)}" ${d.name===r.driver?'selected':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</option>`).join('')}</select></td><td class="invoice-source">${escape(r.source)}</td><td><button type="button" data-remove="${i}" aria-label="Remove billed row ${i+1}">×</button></td></tr>`).join('');
  }
  $('invoiceRows').onchange=e=>{const {row,field}=e.target.dataset;if(row!==undefined){rows[+row][field]=e.target.value;invalidate();}};
  $('invoiceRows').onclick=e=>{const b=e.target.closest('[data-remove]');if(b){rows.splice(+b.dataset.remove,1);invalidate();renderRows();}};
@@ -175,7 +228,7 @@ if(typeof document==='undefined')return;
   $('invoiceStart').value=ds[0]||'';
   $('invoiceEnd').value=ds.at(-1)||'';
   const matched=new Set(rows.map(r=>r.driver).filter(Boolean));
-  $('invoiceDrivers').querySelectorAll('input').forEach(el=>el.checked=matched.has(el.value));
+  $('invoiceDrivers').querySelectorAll('input').forEach(el=>el.checked=Boolean(company.value)||matched.has(el.value));
   const failed=documents.filter(doc=>doc.error).length;
   message(`${rows.length} extracted rows. Review invoice numbers, drivers, and dates.`+(failed?` ${failed} ${failed===1?'file could':'files could'} not be read. See the file details above.`:''));
  }
@@ -183,7 +236,18 @@ if(typeof document==='undefined')return;
  resetDocuments();
  button.onclick=async()=>{
  $('invoiceModal').classList.remove('hidden');if(busy)return;message('Loading drivers…');
- try{const r=await sb.from('transfer_drivers').select('name,full_name,is_active,job_type').neq('name','Planning').order('name');if(r.error)throw r.error;drivers=r.data||[];const checked=new Set([...$('invoiceDrivers').querySelectorAll('input:checked')].map(el=>el.value));$('invoiceDrivers').innerHTML=drivers.map(d=>`<label><input type="checkbox" value="${escape(d.name)}" ${checked.has(d.name)?'checked':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</label>`).join('');renderRows();if(!documents.some(doc=>doc.file))message('Upload one or more invoices to begin.');}catch(e){message('Could not load drivers: '+e.message);}
+ try{
+  const [roster,companyList]=await Promise.all([
+   sb.from('transfer_drivers').select('name,full_name,is_active,job_type').neq('name','Planning').order('name'),
+   sb.from('invoice_companies').select('name,driver_names').order('name')
+  ]);
+  if(roster.error)throw roster.error;
+  drivers=roster.data||[];
+  if(!companyList.error)companies=companyList.data||[];
+  renderCompanyOptions();renderDriverChecks(Boolean(company.value));renderRows();
+  if(companyList.error)message('Could not load added companies: '+companyList.error.message);
+  else if(!documents.some(doc=>doc.file))message('Upload one or more invoices to begin.');
+ }catch(error){message('Could not load drivers: '+error.message);}
  };
  const close=()=>{if(!busy)$('invoiceModal').classList.add('hidden');};$('invoiceClose').onclick=close;$('invoiceDone').onclick=async()=>{
  if(busy)return;
@@ -334,7 +398,11 @@ if(typeof document==='undefined')return;
   const doc=documents[row.documentIndex];
   return {...row,invoiceNumber:doc.number.trim(),filename:doc.file?.name||''};
  });
- result=compare(billedRows,schedules,gaps,selected,start,end,workDays,jobTypes);
+ const scope=company.value?new Set(companyDrivers().map(driver=>driver.name)):null;
+ result=compare(billedRows,scope?schedules.filter(shift=>scope.has(shift.driver_name)):schedules,gaps,selected,start,end,workDays,jobTypes);
+ if(scope)for(const row of result.billed){
+  if(row.driver&&!scope.has(row.driver)){row.status='Unverified';row.reason='Driver is outside '+company.value;}
+ }
  result.reviewRows=result.billed.filter(row=>row.status==='Verified'||row.status==='Needs review');
  $('invoiceResults').innerHTML=resultTable('Review billed dates',result.reviewRows,true)
   +resultTable('Unverified dates',result.billed.filter(row=>row.status==='Unverified'))
@@ -362,12 +430,13 @@ if(typeof document==='undefined')return;
    allRows('driver_invoice_marks','driver_name,schedule_date,is_invoiced',start,end)
   ]);
   if(token!==revision)return;
-  const days=uninvoicedDays(schedules,marks);
+  const scope=company.value?new Set(companyDrivers().map(driver=>driver.name)):null;
+  const days=uninvoicedDays(scope?schedules.filter(shift=>scope.has(shift.driver_name)):schedules,marks);
   const body=days.map(shift=>'<tr><td>'+escape(shift.schedule_date)+'</td><td>'+
    escape(shift.driver_name)+'</td><td>'+hours(shift,[]).scheduled.toFixed(2)+'</td></tr>').join('');
   $('invoiceResults').innerHTML='<h3>Uninvoiced days ('+days.length+')</h3>'+
    (body?'<div class="invoice-scroll"><table class="invoice-table"><thead><tr><th>Date</th><th>Driver</th><th>Scheduled hrs</th></tr></thead><tbody>'+body+'</tbody></table></div>':'<p>None</p>');
-  message('Checked all drivers from '+start+' through '+end+'.');
+  message('Checked '+(company.value||'all drivers')+' from '+start+' through '+end+'.');
  }catch(e){if(token===revision)message('Could not check uninvoiced days: '+e.message);}
  finally{setBusy(false);}
  };
