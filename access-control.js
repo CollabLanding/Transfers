@@ -7,7 +7,7 @@
  const can=key=>role==="Owner"||permissions[key]===true;
  const any=keys=>keys.some(can);
  const isAdmin=()=>role==="Owner"||role==="Admin";
- const pageAllowed=()=>page==="recovery.html"?role==="Owner":page==="drivers.html"?any(driverFeatures):page==="driver-profile.html"?can("driver_profiles"):page==="locations.html"?can("locations"):page==="summary.html"?can("summary_reports"):page==="users.html"?isAdmin()&&any(["manage_users","view_permissions"]):true;
+ const pageAllowed=()=>page==="recovery.html"?role==="Owner":page==="drivers.html"?any(driverFeatures):page==="driver-profile.html"?can("driver_profiles"):page==="locations.html"?can("locations"):(page==="summary.html"||page==="analytics.html")?can("summary_reports"):page==="users.html"?isAdmin()&&any(["manage_users","view_permissions"]):true;
  const controlPermissions={
   "#duplicateDay":"duplicate_day","#jobMessages":"chat","#statusHistory,#statusHistoryScreen":"status_history",
   ".created-by-link":"recent_activity","#delete":"delete_load","#duplicate":"duplicate_load",
@@ -39,6 +39,7 @@
   document.querySelectorAll('a[href^="drivers.html"]').forEach(node=>{node.dataset.accessDenied=String(!any(driverFeatures))});
   document.querySelectorAll('a[href^="locations.html"]').forEach(node=>{node.dataset.accessDenied=String(!can("locations"))});
   document.querySelectorAll('a[href^="summary.html"]').forEach(node=>{node.dataset.accessDenied=String(!can("summary_reports"))});
+  document.querySelectorAll('a[href^="analytics.html"]').forEach(node=>{const denied=!can("summary_reports");node.hidden=denied;node.dataset.accessDenied=String(denied)});
   document.querySelectorAll('a[href="users.html"]').forEach(node=>{node.dataset.accessDenied=String(!isAdmin()||!any(["manage_users","view_permissions"]))});
   document.querySelectorAll(".driver-name-text").forEach(node=>{node.style.pointerEvents=can("driver_profiles")?"":"none";node.setAttribute("aria-disabled",String(!can("driver_profiles")))});
   document.querySelectorAll(".card").forEach(node=>{node.draggable=can("move_load")});
