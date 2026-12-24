@@ -18,12 +18,40 @@ function invoiceWork(text){
  const shuttle=/\btransportation\b|\bshuttle transfers?\b/i.test(text);
  return yard===shuttle?'':yard?'Terminal Truck':'Shuttle Transfers';
 }
+const chargeFormatter=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+const chargeFooter=/^(?:(?:grand|invoice|estimated)\s+total|subtotal|total\b|balance|amount due|invoice|page \d|terms|payment)/i;
+function chargeCents(value){
+ const text=String(value??'').trim().replace(/^\((.*)\)$/,'-$1').replace(/\$|,|\s/g,'');
+ if(!/^-?\d+(?:\.\d{1,2})?$/.test(text))return null;
+ const [whole,fraction='']=text.replace(/^-/,'').split('.');
+ const cents=Number(whole)*100+Number(fraction.padEnd(2,'0'));
+ return Number.isSafeInteger(cents)?(text.startsWith('-')?-cents:cents):null;
+}
+function trailingCharge(text){
+ const match=String(text).match(/(?:^|[\s:])(-?\$?\s*(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}|\(\$?\s*(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}\))(?:\s+USD)?\s*$/i);
+ return match?chargeCents(match[1]):null;
+}
+function invoiceCharge(text){
+ const lines=String(text).split(/\r?\n/);
+ for(const label of [/^(?:(?:grand|invoice|estimated)\s+total|total(?:\s+amount)?)\s*(?=[:$\d(-]|$)/i,/^(?:amount due|balance due)\s*(?=[:$\d(-]|$)/i]){
+  for(let i=lines.length-1;i>=0;i--){
+   const line=lines[i].trim(),match=line.match(label);
+   if(!match)continue;
+   const remainder=line.slice(match[0].length).replace(/^:\s*/,'');
+   const amount=trailingCharge(remainder||lines[i+1]||'');
+   if(amount!==null)return amount;
+  }
+ }
+ return null;
+}
+const chargeInput=cents=>cents==null?'':(cents/100).toFixed(2);
+const displayCharge=cents=>cents==null?'—':chargeFormatter.format(cents/100);
 function parse(text,drivers){
  const lines=String(text).replace(/\r/g,'').split('\n');const rows=[];let current=null;
  for(const raw of lines){const line=raw.trim();if(!line)continue;const ds=dates(line);
-  if(ds.length){for(let i=0;i<ds.length;i++){const source=line.slice(i===0&&invoiceWork(line.slice(0,ds[0].index))?0:ds[i].index,i+1<ds.length?ds[i+1].index:undefined);current={date:ds[i].date,driver:'',source};rows.push(current);}}
-  else if((/\b\d{1,2}[/.\-][a-z0-9]{1,2}[/.\-]\d{2,4}\b/i.test(line)||(/(?:DAILY\s+(?:SHUTTLE|YARD)|TRANSPORTATION SERVICE)/i.test(line)&&(!current||matchDriver(current.source,drivers))))){current={date:'',driver:'',source:line};rows.push(current);}
-  else if(current&&!/^(?:subtotal|total|balance|amount due|invoice|page \d|terms|payment)/i.test(line)&&current.source.length<1500){current.source+=' '+line;}
+  if(ds.length){for(let i=0;i<ds.length;i++){const source=line.slice(i===0&&invoiceWork(line.slice(0,ds[0].index))?0:ds[i].index,i+1<ds.length?ds[i+1].index:undefined);current={date:ds[i].date,driver:'',source,charge:i===ds.length-1?chargeInput(trailingCharge(source)):''};rows.push(current);}}
+  else if((/\b\d{1,2}[/.\-][a-z0-9]{1,2}[/.\-]\d{2,4}\b/i.test(line)||(/(?:DAILY\s+(?:SHUTTLE|YARD)|TRANSPORTATION SERVICE)/i.test(line)&&(!current||matchDriver(current.source,drivers))))){current={date:'',driver:'',source:line,charge:chargeInput(trailingCharge(line))};rows.push(current);}
+  else if(current&&!chargeFooter.test(line)&&current.source.length<1500){current.source+=' '+line;if(current.charge==='')current.charge=chargeInput(trailingCharge(line));}
  }
  for(const r of rows)r.driver=matchDriver(r.source,drivers);
  // Keep dated headers visible for review instead of silently discarding them.
@@ -147,6 +175,7 @@ if(typeof document==='undefined')return;
   documentList.innerHTML=documents.map((doc,index)=>`<section class="invoice-document">
    <strong>${escape(doc.file?.name||'Manual invoice')}</strong>
    <label>Invoice / Estimate number<input data-number="${index}" type="text" maxlength="120" autocomplete="off" value="${escape(doc.number)}"></label>
+   <label>Invoice total ($)<input data-invoice-charge="${index}" type="number" step="0.01" value="${escape(doc.invoiceCharge)}"></label>
    <p role="status">${escape(doc.error||(doc.read?'Ready for review':doc.file?'Waiting to be read':''))}</p>
    <details><summary>Recognized text / Paste invoice text</summary>
     <textarea data-text="${index}" rows="5" aria-label="Invoice text for document ${index+1}">${escape(doc.text)}</textarea>
@@ -156,7 +185,7 @@ if(typeof document==='undefined')return;
   </section>`).join('');
  }
  function resetDocuments(files=[]){
-  documents=(files.length?files:[null]).map(file=>({file,number:'',text:'',read:false,error:''}));
+  documents=(files.length?files:[null]).map(file=>({file,number:'',text:'',read:false,error:'',invoiceCharge:''}));
   $('invoiceFile').value='';
   for(const id of ['invoiceStart','invoiceEnd'])$(id).value='';
   $('invoiceDrivers').querySelectorAll('input').forEach(el=>el.checked=false);
@@ -174,7 +203,8 @@ if(typeof document==='undefined')return;
   message(`${files.length} ${files.length===1?'file':'files'} selected. Select Read Invoices to extract the batch.`);
  });
  documentList.oninput=event=>{
-  const {number:index,text}=event.target.dataset;
+  const {number:index,text,invoiceCharge:chargeIndex}=event.target.dataset;
+  if(chargeIndex!==undefined){documents[chargeIndex].invoiceCharge=event.target.value;renderChargeTotals();}
   if(text!==undefined)documents[text].text=event.target.value;
   if(index!==undefined){
    documents[index].number=event.target.value;
@@ -191,7 +221,7 @@ if(typeof document==='undefined')return;
    refreshExtractedRows();
   }
   if(add!==undefined){
-   rows.push({documentIndex:Number(add),date:'',driver:'',source:'Manual entry'});
+   rows.push({documentIndex:Number(add),date:'',driver:'',source:'Manual entry',charge:''});
    invalidate();
    renderRows();
   }
@@ -206,15 +236,32 @@ if(typeof document==='undefined')return;
    $(id).querySelectorAll('input,select,textarea,button').forEach(node=>node.disabled=v);
   }
  }
- function renderRows(){
- $('invoiceRows').innerHTML=rows.map((r,i)=>`<tr><td>${escape(documents[r.documentIndex].number||"Missing")}<br><small>${escape(documents[r.documentIndex].file?.name||"")}</small></td><td><input type="date" aria-label="Billed date ${i+1}" data-row="${i}" data-field="date" value="${escape(r.date)}"></td><td><select aria-label="Driver ${i+1}" data-row="${i}" data-field="driver"><option value="">Select driver</option>${r.driver&&!companyDrivers().some(d=>d.name===r.driver)?`<option value="${escape(r.driver)}" selected>${escape(r.driver)} (outside company)</option>`:''}${companyDrivers().map(d=>`<option value="${escape(d.name)}" ${d.name===r.driver?'selected':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</option>`).join('')}</select></td><td class="invoice-source">${escape(r.source)}</td><td><button type="button" data-remove="${i}" aria-label="Remove billed row ${i+1}">×</button></td></tr>`).join('');
+ function renderChargeTotals(){
+  const totals=documents.map((doc,index)=>{
+   const itemCharges=rows.filter(row=>row.documentIndex===index).map(row=>chargeCents(row.charge));
+   const charged=itemCharges.filter(value=>value!==null);
+   const invoiceTotal=chargeCents(doc.invoiceCharge);
+   const total=invoiceTotal??(charged.length?charged.reduce((sum,value)=>sum+value,0):null);
+   return {label:doc.number||doc.file?.name||'Manual invoice',total,
+    basis:invoiceTotal!==null?'Invoice total':charged.length===itemCharges.length?'Line items':'Known line items',
+    incomplete:invoiceTotal===null&&(!charged.length||charged.length!==itemCharges.length)};
+  });
+  const entered=totals.filter(item=>item.total!==null);
+  const total=entered.length?entered.reduce((sum,item)=>sum+item.total,0):null;
+  $('invoiceChargeTotals').innerHTML=totals.map(item=>`<div><span>${escape(item.label)}${item.total===null?'':` <small>(${item.basis})</small>`}</span><span>${displayCharge(item.total)}</span></div>`).join('')
+   +`<div><strong>${totals.some(item=>item.incomplete)&&entered.length?'Total of known charges':'Total charges'}</strong><strong>${displayCharge(total)}</strong></div>`;
  }
- $('invoiceRows').onchange=e=>{const {row,field}=e.target.dataset;if(row!==undefined){rows[+row][field]=e.target.value;invalidate();}};
+ function renderRows(){
+ $('invoiceRows').innerHTML=rows.map((r,i)=>`<tr><td>${escape(documents[r.documentIndex].number||"Missing")}<br><small>${escape(documents[r.documentIndex].file?.name||"")}</small></td><td><input type="date" aria-label="Billed date ${i+1}" data-row="${i}" data-field="date" value="${escape(r.date)}"></td><td><select aria-label="Driver ${i+1}" data-row="${i}" data-field="driver"><option value="">Select driver</option>${r.driver&&!companyDrivers().some(d=>d.name===r.driver)?`<option value="${escape(r.driver)}" selected>${escape(r.driver)} (outside company)</option>`:''}${companyDrivers().map(d=>`<option value="${escape(d.name)}" ${d.name===r.driver?'selected':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</option>`).join('')}</select></td><td class="invoice-source">${escape(r.source)}</td><td><input type="number" step="0.01" aria-label="Charge for row ${i+1}" data-row="${i}" data-field="charge" value="${escape(r.charge||'')}"></td><td><button type="button" data-remove="${i}" aria-label="Remove billed row ${i+1}">×</button></td></tr>`).join('');
+ renderChargeTotals();
+ }
+ $('invoiceRows').onchange=e=>{const {row,field}=e.target.dataset;if(row!==undefined){rows[+row][field]=e.target.value;invalidate();if(field==='charge')renderChargeTotals();}};
  $('invoiceRows').onclick=e=>{const b=e.target.closest('[data-remove]');if(b){rows.splice(+b.dataset.remove,1);invalidate();renderRows();}};
  function acceptText(index,text){
   const doc=documents[index];
   doc.number=invoiceNumber(text)||doc.number;
   doc.text=text;
+  doc.invoiceCharge=chargeInput(invoiceCharge(text));
   doc.read=true;
   doc.error='';
   rows=rows.filter(row=>row.documentIndex!==index).concat(parse(text,drivers).map(row=>({...row,documentIndex:index})));
@@ -350,7 +397,7 @@ if(typeof document==='undefined')return;
  const columns=review?reviewChoices.map(choice=>`<th scope="col" class="invoice-review-choice">${choice}<br><button type="button" data-review-all="${choice}" aria-label="Select all ${choice}">Select all</button></th>`).join(''):'';
  const checks=(row,index)=>review?reviewChoices.map(choice=>`<td class="invoice-review-choice"><input type="checkbox" data-review-row="${index}" value="${choice}" aria-label="${escape(choice+' '+(row.driver||'unknown driver')+' '+(row.date||'undated row')+' (row '+(index+1)+')')}"></td>`).join(''):'';
  return `<h3>${escape(title)} (${list.length})</h3>`+(list.length
-  ?`<div class="invoice-scroll"><table class="invoice-table"><thead><tr><th>Invoice / Estimate</th><th>Date</th><th>Driver</th><th>Scheduled work</th><th>Scheduled hrs</th><th>Downtime hrs</th><th>Billable hrs</th><th>Result</th><th>Details</th>${columns}</tr></thead><tbody>${list.map((r,index)=>`<tr><td>${escape(r.invoiceNumber||"—")}<br><small>${escape(r.filename||"")}</small></td><td>${escape(r.date||'Unknown')}</td><td>${escape(r.driver||'Unknown')}</td><td>${escape(r.workType||"—")}</td><td>${r.scheduled.toFixed(2)}</td><td>${r.down.toFixed(2)}</td><td>${r.billable.toFixed(2)}</td><td>${resultIcon(r)}</td><td>${escape(r.reason)}</td>${checks(r,index)}</tr>`).join('')}</tbody></table></div>`:'<p>None</p>');
+  ?`<div class="invoice-scroll"><table class="invoice-table"><thead><tr><th>Invoice / Estimate</th><th>Date</th><th>Driver</th><th>Scheduled work</th><th>Scheduled hrs</th><th>Downtime hrs</th><th>Billable hrs</th><th>Charge</th><th>Result</th><th>Details</th>${columns}</tr></thead><tbody>${list.map((r,index)=>`<tr><td>${escape(r.invoiceNumber||"—")}<br><small>${escape(r.filename||"")}</small></td><td>${escape(r.date||'Unknown')}</td><td>${escape(r.driver||'Unknown')}</td><td>${escape(r.workType||"—")}</td><td>${r.scheduled.toFixed(2)}</td><td>${r.down.toFixed(2)}</td><td>${r.billable.toFixed(2)}</td><td>${displayCharge(chargeCents(r.charge))}</td><td>${resultIcon(r)}</td><td>${escape(r.reason)}</td>${checks(r,index)}</tr>`).join('')}</tbody></table></div>`:'<p>None</p>');
  }
  function applyReviewChoice(choice){
  const row=result?.reviewRows[choice.dataset.reviewRow];
@@ -440,7 +487,7 @@ if(typeof document==='undefined')return;
  }catch(e){if(token===revision)message('Could not check uninvoiced days: '+e.message);}
  finally{setBusy(false);}
  };
- $('invoiceExport').onclick=()=>{if(!result)return;const cell=v=>'"'+String(v??'').replace(/^[=+@\-]/,"'"+'$&').replace(/"/g,'""')+'"';const header=['Result','Invoice / Estimate','Document','Date','Driver','Scheduled work','Scheduled hours','Downtime hours','Billable hours','Details','Review decision'];const lines=[header,...[...result.billed,...result.missing].map(r=>[r.status,r.invoiceNumber||'',r.filename||'',r.date,r.driver,r.workType,r.scheduled.toFixed(2),r.down.toFixed(2),r.billable.toFixed(2),r.reason,r.reviewDecision||''])];const url=URL.createObjectURL(new Blob(['\ufeff'+lines.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'}));const a=document.createElement('a');a.href=url;a.download='invoice-review.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ $('invoiceExport').onclick=()=>{if(!result)return;const cell=v=>'"'+String(v??'').replace(/^[=+@\-]/,"'"+'$&').replace(/"/g,'""')+'"';const header=['Result','Invoice / Estimate','Document','Date','Driver','Scheduled work','Scheduled hours','Downtime hours','Billable hours','Charge (USD)','Details','Review decision'];const lines=[header,...[...result.billed,...result.missing].map(r=>[r.status,r.invoiceNumber||'',r.filename||'',r.date,r.driver,r.workType,r.scheduled.toFixed(2),r.down.toFixed(2),r.billable.toFixed(2),chargeInput(chargeCents(r.charge)),r.reason,r.reviewDecision||''])];const url=URL.createObjectURL(new Blob(['\ufeff'+lines.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'}));const a=document.createElement('a');a.href=url;a.download='invoice-review.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  sb.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){
  resetDocuments();
  message('');
