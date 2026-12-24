@@ -179,7 +179,7 @@ function drawPieChart(){
 function drawChart(){
  if(!report||!periods.length)return;
  if($("chartType").value==="pie"){drawPieChart();return;}
- const width=Math.max($("analyticsPlot").parentElement.clientWidth,62+periods.length*42);
+ const width=68+periods.length*56;
  const timeline=$("chartType").value==="timeline",height=timeline?Math.max(265,labels.length*22+40):265;
  const left=58, right=10, bottom=height-30, top=15, step=(width-left-right)/periods.length;
  const ratio=Math.min(window.devicePixelRatio||1,16384/width);
