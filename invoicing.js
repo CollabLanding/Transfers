@@ -19,7 +19,6 @@ function invoiceWork(text){
  return yard===shuttle?'':yard?'Terminal Truck':'Shuttle Transfers';
 }
 const chargeFormatter=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
-const chargeFooter=/^(?:(?:grand|invoice|estimated)\s+total|subtotal|total\b|balance|amount due|invoice|page \d|terms|payment)/i;
 function chargeCents(value){
  const text=String(value??'').trim().replace(/^\((.*)\)$/,'-$1').replace(/\$|,|\s/g,'');
  if(!/^-?\d+(?:\.\d{1,2})?$/.test(text))return null;
@@ -33,12 +32,13 @@ function trailingCharge(text){
 }
 function invoiceCharge(text){
  const lines=String(text).split(/\r?\n/);
- for(const label of [/^(?:(?:grand|invoice|estimated)\s+total|total(?:\s+amount)?)\s*(?=[:$\d(-]|$)/i,/^(?:amount due|balance due)\s*(?=[:$\d(-]|$)/i]){
+ for(const label of [/^(?:(?:grand|invoice|estimated)\s+total|total(?:\s+amount)?)\s*(?=[:$\d(-]|$)/i,/\b(?:amount due|balance due|please pay this amount)\s*(?=[:$\d(-]|$)/i]){
   for(let i=lines.length-1;i>=0;i--){
    const line=lines[i].trim(),match=line.match(label);
    if(!match)continue;
-   const remainder=line.slice(match[0].length).replace(/^:\s*/,'');
-   const amount=trailingCharge(remainder||lines[i+1]||'');
+   const remainder=line.slice(match.index+match[0].length).replace(/^:\s*/,'');
+   const leading=remainder.match(/^(-?\$?\s*(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}|\(\$?\s*(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}\))(?=\s|$)/);
+   const amount=leading?chargeCents(leading[1]):trailingCharge(remainder||lines[i+1]||'');
    if(amount!==null)return amount;
   }
  }
@@ -46,17 +46,60 @@ function invoiceCharge(text){
 }
 const chargeInput=cents=>cents==null?'':(cents/100).toFixed(2);
 const displayCharge=cents=>cents==null?'—':chargeFormatter.format(cents/100);
-function parse(text,drivers){
- const lines=String(text).replace(/\r/g,'').split('\n');const rows=[];let current=null;
- for(const raw of lines){const line=raw.trim();if(!line)continue;const ds=dates(line);
-  if(ds.length){for(let i=0;i<ds.length;i++){const source=line.slice(i===0&&invoiceWork(line.slice(0,ds[0].index))?0:ds[i].index,i+1<ds.length?ds[i+1].index:undefined);current={date:ds[i].date,driver:'',source,charge:i===ds.length-1?chargeInput(trailingCharge(source)):''};rows.push(current);}}
-  else if((/\b\d{1,2}[/.\-][a-z0-9]{1,2}[/.\-]\d{2,4}\b/i.test(line)||(/(?:DAILY\s+(?:SHUTTLE|YARD)|TRANSPORTATION SERVICE)/i.test(line)&&(!current||matchDriver(current.source,drivers))))){current={date:'',driver:'',source:line,charge:chargeInput(trailingCharge(line))};rows.push(current);}
-  else if(current&&!chargeFooter.test(line)&&current.source.length<1500){current.source+=' '+line;if(current.charge==='')current.charge=chargeInput(trailingCharge(line));}
+const serviceLabel=/\b(?:service|work|shift|delivery|pickup|billed)\s+date\b|\bbill of lading\b|\bworked the following hours\b|\bdaily (?:shuttle|yard)\b/i;
+const administrativeDate=/\b(?:invoice|statement|estimate|billing)\s+date\b|\b(?:payment|balance|amount|date)\s+due\b|\bdue(?:\s+date)?\s*[:#]?\s*$/i;
+const monthNames='January February March April May June July August September October November December'.split(' ');
+function serviceDates(line){
+ const numeric=dates(line);
+ const named=/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})(?:st|nd|rd|th|%)?,?\s+(\d{4})\b/gi;
+ for(const match of line.matchAll(named)){
+  const month=monthNames.findIndex(name=>name.toLowerCase()===match[1].toLowerCase())+1;
+  const [formatted]=dates(month+'/'+match[2]+'/'+match[3]);
+  if(formatted)numeric.push({...formatted,index:match.index,length:match[0].length});
  }
- for(const r of rows)r.driver=matchDriver(r.source,drivers);
- // Keep dated headers visible for review instead of silently discarding them.
- if(!rows.length&&String(text).trim())rows.push({date:'',driver:matchDriver(text,drivers),source:String(text).slice(0,1500)});
- return rows;
+ return numeric.sort((a,b)=>a.index-b.index);
+}
+function documentDriver(lines,drivers){
+ const matches=new Map();
+ function consider(line,weight){
+  const driver=matchDriver(line,drivers);
+  if(driver)matches.set(driver,Math.max(matches.get(driver)||0,weight));
+ }
+ for(const [index,line] of lines.entries()){
+  const explicit=line.match(/\bdriver\s*(?:name\s*)?(?:[:#]\s*|\()\s*([A-Za-z][A-Za-z .'-]{1,70}?)(?=\)|\s{2,}|\s+(?:from|worked|tractor|trailer)\b|$)/i);
+  if(explicit)consider(explicit[1],4);
+  if(/\bdriver(?:\s+name)?\s*:?\s*$/i.test(line)&&lines[index+1])consider(lines[index+1],4);
+  if(!/\b(?:consignee reference|bill of lading)\b/i.test(line))consider(line,serviceLabel.test(line)?2:1);
+ }
+ const ordered=[...matches].sort((a,b)=>b[1]-a[1]);
+ return ordered.length&&ordered[0][1]!==ordered[1]?.[1]?ordered[0][0]:'';
+}
+function parse(text,drivers){
+ const lines=String(text).split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+ if(!lines.length)return [];
+ const candidates=new Map();
+ for(const [index,line] of lines.entries()){
+  const found=serviceDates(line);
+  if(!found.length)continue;
+  const context=lines.slice(Math.max(0,index-1),index+3).join(' ');
+  for(const [position,item] of found.entries()){
+   const before=line.slice(position?found[position-1].index+found[position-1].length:0,item.index);
+   const after=line.slice(item.index+item.length,found[position+1]?.index);
+   if(administrativeDate.test(before)||/\bplease pay this amount\b/i.test(after))continue;
+   const own=before+after;
+   const score=serviceLabel.test(own)?4
+    :serviceLabel.test(context)&&!administrativeDate.test(line)?2
+    :invoiceWork(own)?2:1;
+   if(score>(candidates.get(item.date)?.score||0))candidates.set(item.date,{date:item.date,score,line});
+  }
+ }
+ const ranked=[...candidates.values()].sort((a,b)=>b.score-a.score);
+ const best=ranked[0]?.score!==ranked[1]?.score?ranked[0]:null;
+ const source=[...new Set([best?.line,...lines.filter(line=>serviceLabel.test(line)||invoiceWork(line))].filter(Boolean))]
+  .join(' · ').slice(0,1500)||lines.slice(0,3).join(' · ').slice(0,1500);
+ const lineCharges=[...new Set(lines.filter(line=>serviceLabel.test(line)||invoiceWork(line)).map(trailingCharge).filter(value=>value!==null))];
+ return [{date:best?.date||'',driver:documentDriver(lines,drivers),source,
+  charge:chargeInput(invoiceCharge(text)??(lineCharges.length===1?lineCharges[0]:null))}];
 }
 const minutes=s=>{if(!s)return null;const [h,m]=s.split(':').map(Number);return h*60+m;};
 function hours(shift,gaps){
@@ -140,7 +183,14 @@ if(typeof document==='undefined')return;
  }
  function changeCompany(){
   invalidate();
-  for(const row of rows)if(!row.driver)row.driver=matchDriver(row.source,companyDrivers());
+  const scoped=companyDrivers();
+  const allowed=new Set(scoped.map(driver=>driver.name));
+  for(const row of rows){
+   if(row.autoDriver){
+    const text=documents[row.documentIndex]?.parsedText||row.source;
+    row.driver=documentDriver(String(text).split(/\r?\n/).map(line=>line.trim()).filter(Boolean),scoped);
+   }else if(row.driver&&!allowed.has(row.driver))row.driver='';
+  }
   renderDriverChecks(Boolean(company.value));
   renderRows();
  }
@@ -255,16 +305,17 @@ if(typeof document==='undefined')return;
  $('invoiceRows').innerHTML=rows.map((r,i)=>`<tr><td>${escape(documents[r.documentIndex].number||"Missing")}<br><small>${escape(documents[r.documentIndex].file?.name||"")}</small></td><td><input type="date" aria-label="Billed date ${i+1}" data-row="${i}" data-field="date" value="${escape(r.date)}"></td><td><select aria-label="Driver ${i+1}" data-row="${i}" data-field="driver"><option value="">Select driver</option>${r.driver&&!companyDrivers().some(d=>d.name===r.driver)?`<option value="${escape(r.driver)}" selected>${escape(r.driver)} (outside company)</option>`:''}${companyDrivers().map(d=>`<option value="${escape(d.name)}" ${d.name===r.driver?'selected':''}>${escape(d.name)}${d.is_active===false?' (Inactive)':''}</option>`).join('')}</select></td><td class="invoice-source">${escape(r.source)}</td><td><input type="number" step="0.01" aria-label="Charge for row ${i+1}" data-row="${i}" data-field="charge" value="${escape(r.charge||'')}"></td><td><button type="button" data-remove="${i}" aria-label="Remove billed row ${i+1}">×</button></td></tr>`).join('');
  renderChargeTotals();
  }
- $('invoiceRows').onchange=e=>{const {row,field}=e.target.dataset;if(row!==undefined){rows[+row][field]=e.target.value;invalidate();if(field==='charge')renderChargeTotals();}};
+ $('invoiceRows').onchange=e=>{const {row,field}=e.target.dataset;if(row!==undefined){rows[+row][field]=e.target.value;if(field==='driver')rows[+row].autoDriver=false;invalidate();if(field==='charge')renderChargeTotals();}};
  $('invoiceRows').onclick=e=>{const b=e.target.closest('[data-remove]');if(b){rows.splice(+b.dataset.remove,1);invalidate();renderRows();}};
  function acceptText(index,text){
   const doc=documents[index];
   doc.number=invoiceNumber(text)||doc.number;
   doc.text=text;
+  doc.parsedText=text;
   doc.invoiceCharge=chargeInput(invoiceCharge(text));
   doc.read=true;
   doc.error='';
-  rows=rows.filter(row=>row.documentIndex!==index).concat(parse(text,drivers).map(row=>({...row,documentIndex:index})));
+  rows=rows.filter(row=>row.documentIndex!==index).concat(parse(text,companyDrivers()).map(row=>({...row,documentIndex:index,autoDriver:true})));
  }
  function refreshExtractedRows(){
   rows.sort((a,b)=>a.documentIndex-b.documentIndex);
@@ -326,7 +377,7 @@ if(typeof document==='undefined')return;
  const lib=await readerPdf();pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
  if(pdf.numPages>30)throw new Error('Please split invoices longer than 30 pages.');
  for(let n=1;n<=pdf.numPages;n++){if(token!==revision)return;progress(`page ${n} of ${pdf.numPages}`);const page=await pdf.getPage(n);let txt=pageText((await page.getTextContent()).items);
- const needsBodyOCR=!dates(txt).length||!parse(txt,drivers).some(r=>r.driver);
+ const needsBodyOCR=!dates(txt).length||!parse(txt,companyDrivers()).some(r=>r.driver&&r.date);
  if(needsBodyOCR||(n===1&&!invoiceNumber(txt))){const v=page.getViewport({scale:2}),canvas=document.createElement('canvas');if(v.width*v.height>20000000)throw new Error('PDF page is too large. Upload a smaller copy.');canvas.width=v.width;canvas.height=v.height;await page.render({canvasContext:canvas.getContext('2d'),viewport:v}).promise;const scanned=await ocr(canvas);if(needsBodyOCR){const existingNumber=invoiceNumber(txt);txt=scanned;if(existingNumber&&!invoiceNumber(scanned))txt='Invoice #: '+existingNumber+'\n'+txt;}else{const number=invoiceNumber(scanned);if(number)txt='Invoice #: '+number+'\n'+txt;}canvas.width=canvas.height=0;}
  text+=txt+'\n';page.cleanup();}
  }else if(file.type.startsWith('image/'))text=await ocr(file);else throw new Error('Upload a PDF, PNG, JPEG, or WebP image.');
