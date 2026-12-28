@@ -288,7 +288,7 @@ async function loadReport(){
   for(let offset=0;;offset+=500){
    const {data,error}=await sb.rpc("get_transfer_analytics",{
     p_metric:options.metric,p_start:options.analyticsStart,p_end:options.analyticsEnd,
-    p_driver:options.analyticsDriver.trim()||null,
+    p_driver:options.analyticsDriver||null,
     p_origin:options.metric==="slot-hours"?null:options.analyticsOrigin.trim()||null,
     p_destination:options.metric==="slot-hours"?null:options.analyticsDestination.trim()||null,p_offset:offset
    });
@@ -340,6 +340,7 @@ $("analyticsSaved").onchange=()=>{
  const index=$("analyticsSaved").value;renderViews();if(index==="")return;
  const view=savedViews[Number(index)];
  for(const id of fieldIds)if(id!=="analyticsCategory")$(id).value=view.filters[id]??"";
+ if(!$("analyticsDriver").value)$("analyticsDriver").value="";
  const category=view.filters.analyticsCategory||"";
  if(category&&![...$("analyticsCategory").options].some(option=>option.value===category))$("analyticsCategory").add(new Option(category,category));
  $("analyticsCategory").value=category;syncChartOptions();loadReport();
@@ -364,9 +365,11 @@ function updateCatalog(rows=[]){
   if(row.origin)locations.add(row.origin);
   if(row.destination)locations.add(row.destination);
  }
- for(const [id,values] of [["analyticsDriverOptions",drivers],["analyticsLocationOptions",locations]]){
-  $(id).replaceChildren(...[...values].sort((a,b)=>a.localeCompare(b)).map(name=>new Option(name,name)));
- }
+ const options=values=>[...values].sort((a,b)=>a.localeCompare(b)).map(name=>new Option(name,name));
+ const driver=$("analyticsDriver"),selectedDriver=driver.value;
+ driver.replaceChildren(new Option("All drivers",""),...options(drivers));
+ driver.value=drivers.has(selectedDriver)?selectedDriver:"";
+ $("analyticsLocationOptions").replaceChildren(...options(locations));
 }
 async function session(session){
  const account=session?.user||null;

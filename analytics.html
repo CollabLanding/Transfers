@@ -122,7 +122,7 @@ html[data-theme="dark"] .analytics-main button.primary{background:#326f99;border
     <label>Start date<input id="analyticsStart" type="date" required></label>
     <label>End date<input id="analyticsEnd" type="date" required></label>
 
-    <label>Driver<input id="analyticsDriver" list="analyticsDriverOptions" placeholder="All drivers" autocomplete="off"><datalist id="analyticsDriverOptions"></datalist></label>
+    <label>Driver<select id="analyticsDriver"><option value="">All drivers</option></select></label>
     <label>Origin<input id="analyticsOrigin" list="analyticsLocationOptions" placeholder="All origins" autocomplete="off"></label>
     <label>Destination<input id="analyticsDestination" list="analyticsLocationOptions" placeholder="All destinations" autocomplete="off"></label>
     <datalist id="analyticsLocationOptions"></datalist>
@@ -165,7 +165,7 @@ html[data-theme="dark"] .analytics-main button.primary{background:#326f99;border
 </div>
 
 <script src="theme.js?v=20261009-permissions"></script>
-<script src="analytics.js?v=20261224-compact-periods"></script>
+<script src="analytics.js?v=20261228-driver-dropdown"></script>
 <script src="user-profile.js?v=20261202-profile-settings"></script>
 <script src="visitor-share.js?v=20261222-simple" defer></script>
 </body>
