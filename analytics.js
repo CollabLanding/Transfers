@@ -118,16 +118,28 @@ function renderReport(){
  $("analyticsLegend").replaceChildren();
  if((current.chartType==="stacked"&&metric!=="transit-time")||current.chartType==="timeline")labels.forEach((label,index)=>{
   const span=document.createElement("span"),swatch=document.createElement("i");
-  swatch.style.background=color(label,index,true);span.append(swatch,label);$("analyticsLegend").append(span);
+  swatch.dataset.seriesIndex=String(index);span.append(swatch,label);$("analyticsLegend").append(span);
  });
  selected=-1;selectedPie=null;recordPage=0;drawChart();renderRecords();
 }
-const statusColor={
- Planned:"#64748b",Waiting:"#f97316",Loading:"#f59e0b",Loaded:"#eab308",
- "In Transit":"#f2e85c","On Site":"#d9e34f",Delivered:"#119447",Cancelled:"#dc2626",
- "Job Pushed":"#c084fc",Driving:"#3674c5","Yard Moves":"#40968c",Standby:"#8092a4",Unknown:"#82909e"
-};
-function color(label,index){return Object.hasOwn(statusColor,label)?statusColor[label]:palette[index%palette.length];}
+const slotStatuses=["Driving","Yard Moves","Loading","Standby","Job Pushed","Custom"];
+let boardColors=[];
+function readBoardColors(metric){
+ const probe=document.createElement("div");
+ probe.hidden=true;probe.setAttribute("aria-hidden","true");
+ document.body.append(probe);
+ const colors=labels.map((label,index)=>{
+  if(label==="Unknown")return "#82909e";
+  const slotIndex=slotStatuses.indexOf(label);
+  if(metric==="slot-hours"&&slotIndex<0)return palette[index%palette.length];
+  probe.className=metric==="slot-hours"?"slot-status-block slot-status-"+slotIndex
+   :"card status-"+label.toLowerCase().replace(/\s+/g,"-");
+  return getComputedStyle(probe).backgroundColor;
+ });
+ probe.remove();
+ return colors;
+}
+function color(_label,index){return boardColors[index]||palette[index%palette.length];}
 function drawPieChart(){
  $("analyticsAxis").hidden=true;
  const width=Math.max(1,$("analyticsPlot").parentElement.clientWidth),height=310;
@@ -163,7 +175,7 @@ function drawPieChart(){
   const button=document.createElement("button"),swatch=document.createElement("i");
   button.type="button";button.className="analytics-pie-key";button.dataset.category=slice.label;
   button.setAttribute("aria-pressed",String(selectedPie===slice.label));
-  swatch.style.background=color(slice.label,slice.index,true);swatch.setAttribute("aria-hidden","true");
+  swatch.style.background=color(slice.label,slice.index);swatch.setAttribute("aria-hidden","true");
   button.append(swatch,slice.label+" · "+numberFmt.format(slice.value)+" "+metrics[report.filters.metric].unit+" ("+numberFmt.format(slice.value/total*100)+"%)");
   button.onclick=()=>choose(slice.label,true);
   return button;
@@ -178,6 +190,10 @@ function drawPieChart(){
 }
 function drawChart(){
  if(!report||!periods.length)return;
+ boardColors=readBoardColors(report.filters.metric);
+ for(const swatch of $("analyticsLegend").querySelectorAll("[data-series-index]")){
+  swatch.style.background=boardColors[Number(swatch.dataset.seriesIndex)];
+ }
  if($("chartType").value==="pie"){drawPieChart();return;}
  const width=68+periods.length*56;
  const timeline=$("chartType").value==="timeline",height=timeline?Math.max(265,labels.length*22+40):265;
