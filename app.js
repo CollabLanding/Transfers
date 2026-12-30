@@ -428,7 +428,7 @@ function makeCard(x,visualTop=null,visualHeight=null,stacked=false){
  b.style.height=((Number.isFinite(visualHeight)?visualHeight:cardHeightPx(x))-1)+"px";
  b.innerHTML=(x.urgent?'<span class="urgent-tape" aria-hidden="true"></span>':'')+
    '<span class="card-topline"><span class="card-status">'+esc(transferStatusLabel(x))+'</span>'+'<span class="card-move">Move #'+esc(x.move_number??"—")+'</span></span>'+
-   '<small class="card-route">'+route.map(([location,dock])=>esc(compactLocation(location))+(dock==null?"":'<sup class="card-route-dock" aria-label="'+esc(window.TransferDocks.describe(location,dock))+'">'+esc(window.TransferDocks.label(location,dock))+'</sup>')).join(" → ")+'</small>'+
+   '<small class="card-route">'+route.map(([location,dock])=>esc(compactLocation(location))+(dock==null?"":'<sup class="card-route-dock" aria-label="'+esc(window.TransferDocks.describe(location,dock))+'">'+esc(window.TransferDocks.label(location,dock))+'</sup>')).join(' <svg width=".55em" height=".65em" viewBox="0 0 8 9" role="img" aria-label="to" focusable="false"><path d="M1 4.5h6m-3-3 3 3-3 3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg> ')+'</small>'+
    '<b class="card-job">'+esc(x.job_number)+'</b>'+
    (x.order_status==="In Transit"&&x.departure_eta?'<small class="card-maps-attribution" translate="no">Google Maps</small>':'')+
    '<span class="card-pallet"><span class="card-pallet-count'+(Number(x.pallet_count)===1?' singular':'')+'">'+esc(x.pallet_count)+'</span></span>'+
