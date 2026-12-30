@@ -74,9 +74,45 @@ function documentDriver(lines,drivers){
  const ordered=[...matches].sort((a,b)=>b[1]-a[1]);
  return ordered.length&&ordered[0][1]!==ordered[1]?.[1]?ordered[0][0]:'';
 }
-function parse(text,drivers){
+const supportingInvoiceText=/\b(?:bill of lading|consignee reference|worked the following hours)\b/i;
+const invoiceFooter=/^(?:(?:grand|invoice|page)\s+total|subtotal|total|balance due|amount due|please pay this amount)\b/i;
+function billingRows(lines,drivers,roster){
+ const items=[];
+ for(const [index,line] of lines.entries()){
+  if(invoiceFooter.test(line)||supportingInvoiceText.test(line))continue;
+  const found=serviceDates(line);
+  for(const [position,date] of found.entries()){
+   const before=line.slice(position?found[position-1].index+found[position-1].length:0,date.index);
+   const after=line.slice(date.index+date.length,found[position+1]?.index);
+   if(administrativeDate.test(before)||invoiceFooter.test(after.trim()))continue;
+   const rowText=line.slice(position===0?0:date.index,found[position+1]?.index).trim();
+   const parts=[rowText];
+   if(found.length===1&&(serviceLabel.test(rowText)||/^\s*(?:\d|January|February|March|April|May|June|July|August|September|October|November|December)/i.test(rowText))){
+    for(const continuation of lines.slice(index+1,index+3)){
+     if(serviceDates(continuation).length||invoiceFooter.test(continuation)||administrativeDate.test(continuation)
+        ||supportingInvoiceText.test(continuation))break;
+     const needsDriver=!documentDriver(parts,roster);
+     const needsCharge=!parts.some(part=>trailingCharge(part)!==null);
+     if(!needsDriver&&!needsCharge)break;
+     if((needsDriver&&documentDriver([continuation],roster))||(needsCharge&&trailingCharge(continuation)!==null)
+        ||(!parts.some(invoiceWork)&&invoiceWork(continuation)))parts.push(continuation);
+    }
+   }
+   const knownDriver=documentDriver(parts,roster);
+   const charges=parts.map(trailingCharge).filter(value=>value!==null);
+   const charge=charges[0]??null;
+   if(!knownDriver&&charge===null&&!parts.some(invoiceWork))continue;
+   items.push({date:date.date,driver:documentDriver(parts,drivers),source:parts.join(' · ').slice(0,1500),
+     charge:chargeInput(charge)});
+  }
+ }
+ return items;
+}
+function parse(text,drivers,roster=drivers){
  const lines=String(text).split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
  if(!lines.length)return [];
+ const items=billingRows(lines,drivers,roster);
+ if(items.length)return items;
  const candidates=new Map();
  for(const [index,line] of lines.entries()){
   const found=serviceDates(line);
@@ -98,7 +134,7 @@ function parse(text,drivers){
  const source=[...new Set([best?.line,...lines.filter(line=>serviceLabel.test(line)||invoiceWork(line))].filter(Boolean))]
   .join(' · ').slice(0,1500)||lines.slice(0,3).join(' · ').slice(0,1500);
  const lineCharges=[...new Set(lines.filter(line=>serviceLabel.test(line)||invoiceWork(line)).map(trailingCharge).filter(value=>value!==null))];
- return [{date:best?.date||'',driver:documentDriver(lines,drivers),source,
+ return [{date:best?.date||'',driver:documentDriver(lines,drivers),source,wholeDocument:true,
   charge:chargeInput(invoiceCharge(text)??(lineCharges.length===1?lineCharges[0]:null))}];
 }
 const minutes=s=>{if(!s)return null;const [h,m]=s.split(':').map(Number);return h*60+m;};
@@ -187,7 +223,7 @@ if(typeof document==='undefined')return;
   const allowed=new Set(scoped.map(driver=>driver.name));
   for(const row of rows){
    if(row.autoDriver){
-    const text=documents[row.documentIndex]?.parsedText||row.source;
+    const text=row.wholeDocument?(documents[row.documentIndex]?.parsedText||row.source):row.source.replace(/ · /g,'\n');
     row.driver=documentDriver(String(text).split(/\r?\n/).map(line=>line.trim()).filter(Boolean),scoped);
    }else if(row.driver&&!allowed.has(row.driver))row.driver='';
   }
@@ -315,7 +351,7 @@ if(typeof document==='undefined')return;
   doc.invoiceCharge=chargeInput(invoiceCharge(text));
   doc.read=true;
   doc.error='';
-  rows=rows.filter(row=>row.documentIndex!==index).concat(parse(text,companyDrivers()).map(row=>({...row,documentIndex:index,autoDriver:true})));
+  rows=rows.filter(row=>row.documentIndex!==index).concat(parse(text,companyDrivers(),drivers).map(row=>({...row,documentIndex:index,autoDriver:true})));
  }
  function refreshExtractedRows(){
   rows.sort((a,b)=>a.documentIndex-b.documentIndex);
@@ -377,7 +413,7 @@ if(typeof document==='undefined')return;
  const lib=await readerPdf();pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
  if(pdf.numPages>30)throw new Error('Please split invoices longer than 30 pages.');
  for(let n=1;n<=pdf.numPages;n++){if(token!==revision)return;progress(`page ${n} of ${pdf.numPages}`);const page=await pdf.getPage(n);let txt=pageText((await page.getTextContent()).items);
- const needsBodyOCR=!dates(txt).length||!parse(txt,companyDrivers()).some(r=>r.driver&&r.date);
+ const needsBodyOCR=!dates(txt).length||!parse(txt,companyDrivers(),drivers).some(r=>r.driver&&r.date);
  if(needsBodyOCR||(n===1&&!invoiceNumber(txt))){const v=page.getViewport({scale:2}),canvas=document.createElement('canvas');if(v.width*v.height>20000000)throw new Error('PDF page is too large. Upload a smaller copy.');canvas.width=v.width;canvas.height=v.height;await page.render({canvasContext:canvas.getContext('2d'),viewport:v}).promise;const scanned=await ocr(canvas);if(needsBodyOCR){const existingNumber=invoiceNumber(txt);txt=scanned;if(existingNumber&&!invoiceNumber(scanned))txt='Invoice #: '+existingNumber+'\n'+txt;}else{const number=invoiceNumber(scanned);if(number)txt='Invoice #: '+number+'\n'+txt;}canvas.width=canvas.height=0;}
  text+=txt+'\n';page.cleanup();}
  }else if(file.type.startsWith('image/'))text=await ocr(file);else throw new Error('Upload a PDF, PNG, JPEG, or WebP image.');
