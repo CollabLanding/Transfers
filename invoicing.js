@@ -404,7 +404,7 @@ if(typeof document==='undefined')return;
  const close=()=>{if(!busy)$('invoiceModal').classList.add('hidden');};$('invoiceClose').onclick=close;$('invoiceDone').onclick=async()=>{
  if(busy)return;
  const approved=(result?.reviewRows||[]).filter(row=>row.reviewDecision==='Approve');
- if(!approved.length){close();return;}
+ if(!approved.length){message('Select Approve for the dates you want marked Invoiced, then select Save Approved Dates.');return;}
  if(approved.some(row=>!row.driver||!row.date||!row.scheduled)){
   message('An approved row has no matching scheduled shift. Correct the driver or date and rerun the check, or choose Hold or Reject.');
   return;
@@ -413,8 +413,12 @@ if(typeof document==='undefined')return;
  setBusy(true);
  message('Saving approved dates…');
  try{
-  await markInvoiced(approved);
-  if(token===revision){invalidate();$('invoiceModal').classList.add('hidden');}
+  const marks=await markInvoiced(approved);
+  if(token===revision){
+   invalidate();
+   $('invoiceModal').classList.add('hidden');
+   window.dispatchEvent(new CustomEvent('invoice-marks-changed',{detail:marks}));
+  }
  }catch(error){if(token===revision)message(error.message);}
  finally{setBusy(false);}
  };$('invoiceModal').addEventListener('click',e=>{if(e.target===$('invoiceModal'))close();});
@@ -475,11 +479,15 @@ if(typeof document==='undefined')return;
   byDay.set(key,{driver_name:row.driver,schedule_date:row.date,is_invoiced:true,source:'Invoice',invoice_number:row.invoiceNumber});
  }
  const matches=[...byDay.values()];
- if(!matches.length)return 0;
- const response=await sb.from('driver_invoice_marks').upsert(matches,{onConflict:'driver_name,schedule_date'}).select('driver_name,schedule_date');
+ if(!matches.length)return [];
+ const response=await sb.from('driver_invoice_marks').upsert(matches,{onConflict:'driver_name,schedule_date'}).select('driver_name,schedule_date,is_invoiced,invoice_number');
  if(response.error)throw new Error('Dates checked, but invoice marks could not be saved: '+response.error.message);
- window.dispatchEvent(new Event('invoice-marks-changed'));
- return response.data.length;
+ const saved=new Map((response.data||[]).map(row=>[dayKey(row.driver_name,row.schedule_date),row]));
+ if(matches.some(row=>{
+  const mark=saved.get(dayKey(row.driver_name,row.schedule_date));
+  return !mark?.is_invoiced||mark.invoice_number!==row.invoice_number;
+ }))throw new Error('The saved invoice marks could not be confirmed. Check the Drivers page before retrying.');
+ return [...saved.values()];
  }
  async function allRows(table,columns,start,end){
  const yard=table==='transfer_slot_statuses';
@@ -560,7 +568,7 @@ if(typeof document==='undefined')return;
   +resultTable('Unverified dates',result.billed.filter(row=>row.status==='Unverified'))
   +resultTable('Scheduled dates not billed in checked invoices',result.missing);
  $('invoiceExport').disabled=false;
- message('Comparison complete. Approve the dates to mark Invoiced, then select Done. No dates have been marked.');
+ message('Comparison complete. Select Approve for each date to mark Invoiced, then select Save Approved Dates.');
  }catch(e){message('Could not verify invoice: '+e.message);}finally{setBusy(false);}
  };
  $('invoiceUninvoiced').onclick=async()=>{

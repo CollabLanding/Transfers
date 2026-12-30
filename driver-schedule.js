@@ -389,6 +389,7 @@
     invoiceMarks=new Map((r.data||[]).map(r=>[r.driver_name+"|"+r.schedule_date,r.is_invoiced]));
     invoiceNumbers=new Map((r.data||[]).map(r=>[r.driver_name+"|"+r.schedule_date,r.is_invoiced?r.invoice_number:""]));
     E.body.querySelectorAll(".invoiced-check").forEach(input=>{const key=input.closest("tr").dataset.driver+"|"+input.closest("td").dataset.date;if(!invoicePending.has(key)){input.checked=!!invoiceMarks.get(key);const ref=input.closest(".invoiced-control").querySelector(".invoice-reference");ref.textContent=invoiceNumbers.get(key)||"";ref.title=ref.textContent?"Invoice "+ref.textContent:"";}});
+    return true;
   }
   E.body.addEventListener("change",async event=>{
     const input=event.target;if(!input.matches(".invoiced-check"))return;
@@ -404,7 +405,11 @@
     }catch(e){input.checked=!!invoiceMarks.get(key);show("Could not save invoice mark: "+e.message,"error")}
     finally{invoicePending.delete(key);input.disabled=false;await refreshInvoiceMarks()}
   });
-  window.addEventListener("invoice-marks-changed",refreshInvoiceMarks);
+  window.addEventListener("invoice-marks-changed",async event=>{
+    const count=event.detail?.length||0;
+    const refreshed=await refreshInvoiceMarks();
+    if(count&&refreshed)show(count+" driver "+(count===1?"day":"days")+" marked Invoiced.","ok");
+  });
   async function loadDriverList(){
     let r=await sb.from("transfer_drivers").select("name,schedule_sort_order,is_active").neq("name","Planning").order("schedule_sort_order",{ascending:true,nullsFirst:false}).order("name",{ascending:true});
     if(r.error){
