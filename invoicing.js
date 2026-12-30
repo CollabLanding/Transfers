@@ -317,7 +317,7 @@ if(typeof document==='undefined')return;
  function invalidate(){revision++;result=null;$('invoiceResults').replaceChildren();$('invoiceExport').disabled=true;}
  function setBusy(v){
   busy=v;
-  ['invoiceChoose','invoiceRead','invoiceUninvoiced','invoiceCheck','invoiceFile','invoiceStart','invoiceEnd','invoiceDone','invoiceCompany','invoiceAddCompany','invoiceCompanyName','invoiceCompanyDrivers','invoiceSaveCompany'].forEach(id=>$(id).disabled=v);
+  ['invoiceChoose','invoiceRead','invoiceUninvoiced','invoiceCheck','invoiceFile','invoiceStart','invoiceEnd','invoiceDone','invoiceReset','invoiceCancel','invoiceCompany','invoiceAddCompany','invoiceCompanyName','invoiceCompanyDrivers','invoiceSaveCompany'].forEach(id=>$(id).disabled=v);
   for(const id of ['invoiceRows','invoiceDrivers','invoiceDocuments','invoiceResults']){
    $(id).querySelectorAll('input,select,textarea,button').forEach(node=>node.disabled=v);
   }
@@ -382,6 +382,24 @@ if(typeof document==='undefined')return;
   if(companyList.error)message('Could not load added companies: '+companyList.error.message);
   else if(!documents.some(doc=>doc.file))message('Upload one or more invoices to begin.');
  }catch(error){message('Could not load drivers: '+error.message);}
+ };
+ function resetInvoiceReview(){
+  company.value='';
+  companyForm.reset();
+  companyForm.hidden=true;
+  resetDocuments();
+  renderDriverChecks();
+  message('Upload one or more invoices to begin.');
+ }
+ $('invoiceReset').onclick=()=>{
+  if(busy)return;
+  resetInvoiceReview();
+  $('invoiceChoose').focus();
+ };
+ $('invoiceCancel').onclick=()=>{
+  if(busy)return;
+  resetInvoiceReview();
+  close();
  };
  const close=()=>{if(!busy)$('invoiceModal').classList.add('hidden');};$('invoiceClose').onclick=close;$('invoiceDone').onclick=async()=>{
  if(busy)return;
