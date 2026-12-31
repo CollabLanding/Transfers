@@ -19,6 +19,13 @@
 <script src="popup-dismiss.js?v=20261016" defer></script>
 <script src="site-language.js?v=20261202-language-labels" defer></script>
 <style>.user-access-table .user-role-heading th{background:var(--bg);text-align:left;color:var(--text)}</style>
+<style>
+#vendorViewDialog fieldset{margin:12px 0;border:1px solid var(--line);border-radius:8px}
+#vendorViewDialog label{display:flex;align-items:center;gap:8px;margin:0;padding:4px}
+#vendorViewDialog label input{width:16px;min-height:16px;margin:0;flex:none}
+#vendorFieldChecks,#vendorLocationChecks{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:4px}
+#vendorLocationChecks{max-height:220px;overflow:auto}
+</style>
 </head>
 <body class="header-scroll-shell">
 <header>
@@ -60,6 +67,16 @@
   <div style="overflow:auto"><table class="user-access-table"><thead><tr><th>Email</th><th class="user-display-name">Name</th><th>Role</th><th></th></tr></thead><tbody id="userAccessRows"></tbody></table></div>
  </section>
 </main>
+<dialog id="vendorViewDialog" class="permissions-dialog" aria-labelledby="vendorViewTitle">
+ <div class="panelhead"><h2 id="vendorViewTitle">Vendor View</h2><button id="closeVendorView" class="iconbtn" type="button" aria-label="Close Vendor View">×</button></div>
+ <p id="vendorViewAccount"></p>
+ <fieldset id="vendorViewFields" disabled><legend>Details in My Moves</legend><div id="vendorFieldChecks"></div></fieldset>
+ <fieldset id="vendorViewLocations" disabled><legend>Allowed locations</legend>
+  <p>Uncheck a location to block it for pickups, drops, and additional stops on new transfers.</p>
+  <div id="vendorLocationChecks"></div>
+ </fieldset>
+ <div class="permissions-footer"><p id="vendorViewMessage" role="status"></p><button id="saveVendorView" class="primary" type="button" disabled>Save Vendor View</button></div>
+</dialog>
 <dialog id="permissionsDialog" class="permissions-dialog" aria-labelledby="permissionsTitle">
  <div class="panelhead"><h2 id="permissionsTitle">Permissions</h2><button id="closePermissions" class="iconbtn" type="button" aria-label="Close permissions">×</button></div>
  <p id="permissionsHelp">Checked boxes allow a feature. Admins can change User and Vendor permissions. Only the Owner can change Admin permissions. Required parent features are selected automatically.</p>
@@ -67,7 +84,7 @@
  <div class="permissions-footer"><p id="permissionsMessage" role="status"></p><button id="savePermissions" class="primary" type="button">Save Permissions</button></div>
 </dialog>
 <script src="theme.js?v=20261009-permissions"></script>
-<script src="users.js?v=20261231-role-groups"></script>
+<script src="users.js?v=20261231-vendor-view-editor"></script>
 <script src="user-profile.js?v=20261202-profile-settings"></script>
 <script src="visitor-share.js?v=20261022-simple" defer></script>
 </body></html>

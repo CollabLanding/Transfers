@@ -577,7 +577,7 @@ async function loadBoardSchedule(){
  }
  return true;
 }
-async function loadData(){if(!window.TransfersAccess.can("view_board")){const r=await sb.rpc("get_transfer_board_options");items=[];driverSchedule=[];drivers=orderedUniq(["Planning",...(r.data?.drivers||[]).map(x=>x.name)]);locations=uniq((r.data?.locations||[]).map(x=>x.name));renderOptions();if(r.error)msg("Could not load form options: "+r.error.message,"error");return}if(!live){loadLocal();driverSchedule=[];renderOptions();renderBoard();return}const [tr,dr,lr,sc,dt]=await Promise.all([sb.from("transfers").select("*").order("scheduled_date").order("scheduled_time"),loadDriversWithFallback(),loadLocationsWithFallback(),sb.from("driver_schedules").select("driver_name,schedule_date,start_time,end_time").gte("schedule_date",add(E.boardDate.value,-1)).lte("schedule_date",E.boardDate.value),sb.from("driver_downtime").select("id,driver_name,schedule_date,start_minute,end_minute,notes").gte("schedule_date",add(E.boardDate.value,-1)).lte("schedule_date",E.boardDate.value)]);if(tr.error){msg("Transfers could not load: "+tr.error.message,"error");items=[]}else items=(tr.data||[]).map(normalize);drivers=orderedUniq(["Planning",...(dr.error?[]:(dr.data||[]).map(x=>x.name)),...items.map(x=>x.driver)]);locations=uniq([...(lr.error?["Sunnyvale 100","Sunnyvale 200"]:(lr.data||[]).map(x=>x.name)),...items.flatMap(x=>[x.origin,x.destination,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4]),"Sunnyvale 100","Sunnyvale 200"]);driverSchedule=sc.error?[]:(sc.data||[]);driverDowntime=dt.error?[]:(dt.data||[]);if(dt.error)msg("Could not load driver downtime: "+dt.error.message,"error");if(dr.error||lr.error){const details=[dr.error?"Drivers: "+dr.error.message:"",lr.error?"Locations: "+lr.error.message:""].filter(Boolean).join(" · ");msg("Could not load driver/location lists. "+details,"error")}renderOptions();renderBoard()}
+async function loadData(){if(window.TransfersAccess.role==="Vendor"||!window.TransfersAccess.can("view_board")){const r=await sb.rpc("get_transfer_board_options");items=[];driverSchedule=[];drivers=orderedUniq(["Planning",...(r.data?.drivers||[]).map(x=>x.name)]);locations=uniq((r.data?.locations||[]).map(x=>x.name));renderOptions();if(r.error)msg("Could not load form options: "+r.error.message,"error");return}if(!live){loadLocal();driverSchedule=[];renderOptions();renderBoard();return}const [tr,dr,lr,sc,dt]=await Promise.all([sb.from("transfers").select("*").order("scheduled_date").order("scheduled_time"),loadDriversWithFallback(),loadLocationsWithFallback(),sb.from("driver_schedules").select("driver_name,schedule_date,start_time,end_time").gte("schedule_date",add(E.boardDate.value,-1)).lte("schedule_date",E.boardDate.value),sb.from("driver_downtime").select("id,driver_name,schedule_date,start_minute,end_minute,notes").gte("schedule_date",add(E.boardDate.value,-1)).lte("schedule_date",E.boardDate.value)]);if(tr.error){msg("Transfers could not load: "+tr.error.message,"error");items=[]}else items=(tr.data||[]).map(normalize);drivers=orderedUniq(["Planning",...(dr.error?[]:(dr.data||[]).map(x=>x.name)),...items.map(x=>x.driver)]);locations=uniq([...(lr.error?["Sunnyvale 100","Sunnyvale 200"]:(lr.data||[]).map(x=>x.name)),...items.flatMap(x=>[x.origin,x.destination,x.additional_stop,x.additional_stop_2,x.additional_stop_3,x.additional_stop_4]),"Sunnyvale 100","Sunnyvale 200"]);driverSchedule=sc.error?[]:(sc.data||[]);driverDowntime=dt.error?[]:(dt.data||[]);if(dt.error)msg("Could not load driver downtime: "+dt.error.message,"error");if(dr.error||lr.error){const details=[dr.error?"Drivers: "+dr.error.message:"",lr.error?"Locations: "+lr.error.message:""].filter(Boolean).join(" · ");msg("Could not load driver/location lists. "+details,"error")}renderOptions();renderBoard()}
 
 /* Apply live row changes locally; keep full loads for initial load/recovery. */
 let liveLaneTimer=null,liveFullRender=false;
@@ -978,19 +978,22 @@ async function loadVendorMoves(offset=vendorOffset){
    const dock=stop.dock==null?"":" · Dock "+window.TransferDocks.label(stop.location,stop.dock);
    return (stop.type?stop.type+" ":"")+stop.location+dock;
   }).join(" → ");
-  const eta=move.order_status==="In Transit"&&move.manual_eta?" · ETA "+move.manual_eta.slice(0,5)+" CT":"";
-  const status=eta?move.order_status+eta:transferStatusLabel(move).replace(" ETA -:--","");
+  const etaTime=Date.parse(move.departure_eta);
+  const eta=move.manual_eta?move.manual_eta.slice(0,5)+" CT":Number.isFinite(etaTime)?departureEtaFormat.format(etaTime):"";
+  const status=move.order_status==="In Transit"?"En Route":move.order_status;
+  const heading=[move.move_number!=null?"Move #"+move.move_number:"",status,eta?"ETA "+eta:""].filter(Boolean).join(" · ");
+  const scheduled=[move.scheduled_date,move.scheduled_time?move.scheduled_time.slice(0,5)+" CT":""].filter(Boolean).join(" · ");
   const controls=move.vendor_can_update
    ? (move.order_status==="Planned"?["Loading","Loaded"]:["Loaded"]).map(next=>
     '<button type="button" data-vendor-move="'+esc(move.id)+'" data-expected="'+esc(move.order_status)
-    +'" data-next="'+next+'" aria-label="Mark move '+esc(move.move_number)+' '+next+'">Mark '+next+'</button>'
+    +'" data-next="'+next+'" aria-label="Mark '+(move.move_number==null?"move":"move "+esc(move.move_number))+' '+next+'">Mark '+next+'</button>'
    ).join(" ")
    : "";
-  return '<li class="panel" style="padding:10px"><strong>Move #'+esc(move.move_number)+'</strong> · '+esc(status)
-   +'<div>'+esc(route)+'</div><small>'+esc(move.scheduled_date)+' · '+esc(move.scheduled_time?.slice(0,5))+' CT</small>'
-   +(controls?'<div class="transfer-actions">'+controls+'</div>':'')+'</li>';
+  const details=(heading?'<strong>'+esc(heading)+'</strong>':'')+(route?'<div>'+esc(route)+'</div>':'')
+   +(scheduled?'<small>'+esc(scheduled)+'</small>':'')+(controls?'<div class="transfer-actions">'+controls+'</div>':'');
+  return details?'<li class="panel" style="padding:10px">'+details+'</li>':'';
  }).join("");
- $("vendorMovesStatus").textContent=data.length?"":"No moves to show.";
+ $("vendorMovesStatus").textContent=$("vendorMovesList").childElementCount?"":"No moves to show.";
  $("vendorMovesNewer").disabled=offset===0;
  $("vendorMovesOlder").disabled=data.length<=vendorPageSize;
 }

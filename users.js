@@ -56,6 +56,49 @@
   if(event.target===permissionsDialog&&(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom))permissionsDialog.close();
  });
 
+ const vendorView=document.getElementById("vendorViewDialog");
+ const vendorFields=document.getElementById("vendorViewFields"),vendorLocations=document.getElementById("vendorViewLocations");
+ const fieldChecks=document.getElementById("vendorFieldChecks"),locationChecks=document.getElementById("vendorLocationChecks");
+ const vendorMessage=document.getElementById("vendorViewMessage"),saveVendorView=document.getElementById("saveVendorView");
+ const fieldLabels=[["move_number","Move number"],["scheduled_date","Scheduled date"],["scheduled_time","Scheduled time"],["pickup","Pickup locations"],["drop","Drop locations"],["docks","Dock numbers"],["stop_type","Pickup / Drop labels"],["order_status","Load status"],["eta","ETA"],["status_actions","Loading / Loaded buttons"]];
+ let editingVendor=null;
+ document.getElementById("closeVendorView").onclick=()=>vendorView.close();
+ rows.addEventListener("click",async event=>{
+  const button=event.target.closest("[data-vendor-view]");
+  if(!button||!window.TransfersAccess.can("manage_users"))return;
+  const row=button.closest("tr");
+  const vendor={id:row.dataset.userId};
+  editingVendor=vendor;
+  document.getElementById("vendorViewAccount").textContent=row.cells[0].textContent;
+  fieldChecks.replaceChildren();
+  locationChecks.replaceChildren();
+  vendorFields.disabled=vendorLocations.disabled=saveVendorView.disabled=true;
+  vendorMessage.textContent="Loading Vendor View…";
+  vendorView.showModal();
+  const {data,error}=await sb.rpc("get_vendor_view_editor",{p_vendor:vendor.id});
+  if(editingVendor!==vendor||!vendorView.open)return;
+  if(error){vendorMessage.textContent=error.message;return;}
+  const checkbox=(value,label,checked)=>'<label><input type="checkbox" value="'+esc(value)+'"'+(checked?' checked':'')+'> '+esc(label)+'</label>';
+  fieldChecks.innerHTML=fieldLabels.map(([key,label])=>checkbox(key,label,!data.hidden_fields.includes(key))).join("");
+  locationChecks.innerHTML=data.locations.map(({name,allowed})=>checkbox(name,name,allowed)).join("");
+  vendorFields.disabled=vendorLocations.disabled=saveVendorView.disabled=false;
+  vendorMessage.textContent="";
+ });
+ saveVendorView.onclick=async()=>{
+  if(saveVendorView.disabled||!editingVendor)return;
+  const vendor=editingVendor;
+  const unchecked=container=>Array.from(container.querySelectorAll("input:not(:checked)"),input=>input.value);
+  const hidden=unchecked(fieldChecks),blocked=unchecked(locationChecks);
+  vendorFields.disabled=vendorLocations.disabled=saveVendorView.disabled=true;
+  vendorMessage.textContent="Saving Vendor View…";
+  try{
+   const {error}=await sb.rpc("save_vendor_view_editor",{p_vendor:vendor.id,p_hidden:hidden,p_blocked:blocked});
+   if(editingVendor===vendor&&vendorView.open)vendorMessage.textContent=error?error.message:"Vendor View saved.";
+  }finally{
+   if(editingVendor===vendor)vendorFields.disabled=vendorLocations.disabled=saveVendorView.disabled=false;
+  }
+ };
+
  async function load(){
   if(!window.TransfersAccess.can("manage_users"))return;
   message.textContent="Loading users…";
@@ -72,7 +115,7 @@
   }
   const renderUser=u=>{
    const locked=u.role==="Owner"||u.id===window.TransfersAccess.userId;
-   return '<tr data-user-id="'+esc(u.id)+'"><td>'+esc(u.email)+'</td><td class="user-display-name">'+esc(u.display_name)+'</td><td>'+(locked?esc(u.role)+(u.role==="Owner"?' · Protected':' · Your account'):'<select aria-label="Role for '+esc(u.email)+'"><option value="Vendor"'+(u.role==="Vendor"?' selected':'')+'>Vendor</option><option value="User"'+(u.role==="User"?' selected':'')+'>User</option><option value="Admin"'+(u.role==="Admin"?' selected':'')+'>Admin</option></select>')+'</td><td>'+(locked?'':'<button type="button">Save</button>')+'</td></tr>';
+   return '<tr data-user-id="'+esc(u.id)+'"><td>'+esc(u.email)+'</td><td class="user-display-name">'+esc(u.display_name)+'</td><td>'+(locked?esc(u.role)+(u.role==="Owner"?' · Protected':' · Your account'):'<select aria-label="Role for '+esc(u.email)+'"><option value="Vendor"'+(u.role==="Vendor"?' selected':'')+'>Vendor</option><option value="User"'+(u.role==="User"?' selected':'')+'>User</option><option value="Admin"'+(u.role==="Admin"?' selected':'')+'>Admin</option></select>')+'</td><td>'+(locked?'':'<button type="button" data-save-role>Save</button>')+(u.role==="Vendor"||!u.role?' <button type="button" data-vendor-view>Vendor View</button>':'')+'</td></tr>';
   };
   rows.innerHTML=[...groups].filter(([,users])=>users.length).map(([role,users])=>
    '<tr class="user-role-heading"><th colspan="4">'+esc(role)+' · '+users.length+'</th></tr>'
@@ -97,7 +140,7 @@
    role.addEventListener("change",toggle);
    toggle();
   }
-  rows.querySelectorAll("button").forEach(button=>button.onclick=async()=>{
+  rows.querySelectorAll("[data-save-role]").forEach(button=>button.onclick=async()=>{
    const row=button.closest("tr");button.disabled=true;
    const role=row.querySelector("select").value;
    const slot=row.querySelector("[data-driver-slot]")?.value;
