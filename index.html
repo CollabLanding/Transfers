@@ -101,12 +101,21 @@ html[data-left-sidebar-access="false"] main.transfer-layout>.transfer-sidebar{di
 #form .packing-schedule-row label{min-width:0}
 #form .packing-trigger{display:grid;gap:3px;text-align:center;align-self:end;margin-bottom:7px}
 @media(max-width:520px){
-  #form .packing-schedule-row{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;row-gap:0;align-items:start}
-  #form .packing-schedule-row input{display:block;box-sizing:border-box;width:100%;padding-inline:8px;text-align:left}
-  #form .packing-schedule-row #date{max-width:132px}
-  #form .packing-schedule-row #time{max-width:112px}
-  #form .packing-schedule-row input::-webkit-date-and-time-value{text-align:left}
-  #form .packing-schedule-row .packing-trigger{grid-column:1/-1;justify-self:end}
+  #form .packing-schedule-row #date,
+  #form .packing-schedule-row #time{
+    box-sizing:border-box;
+    min-inline-size:0;
+    inline-size:min(100%, 126px);
+    padding-inline:7px;
+    text-align:left;
+  }
+  #form .packing-schedule-row #time{inline-size:min(100%, 105px)}
+  #form .packing-schedule-row input::-webkit-date-and-time-value{
+    margin-block:0;
+    margin-inline:0;
+    text-align:left;
+    align-content:center;
+  }
 }
 #openPackingSlip{white-space:nowrap;padding:6px 8px;font-size:12px}
 #packingTotal{color:var(--muted);font-weight:700}
