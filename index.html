@@ -495,6 +495,15 @@ main.transfer-layout>.right-sidebar>.team-panel:not([data-chat-resized]):has(#ch
         </div>
         <p id="msg" role="status" aria-live="polite"></p>
       </form>
+      <section id="vendorMoves" class="hidden" aria-labelledby="vendorMovesTitle" style="margin-top:18px">
+        <h2 id="vendorMovesTitle">My Moves</h2>
+        <p id="vendorMovesStatus" role="status"></p>
+        <ul id="vendorMovesList" style="list-style:none;padding:0;display:grid;gap:10px"></ul>
+        <div class="transfer-actions">
+          <button id="vendorMovesNewer" type="button" disabled>Newer</button>
+          <button id="vendorMovesOlder" type="button" disabled>Older</button>
+        </div>
+      </section>
       <section id="slotStatusEditor" class="slot-status-editor hidden" aria-label="Edit status notes">
         <div class="slot-status-editor-head">
           <div><h3 id="slotStatusTitle">Edit Status</h3></div>
@@ -626,7 +635,7 @@ main.transfer-layout>.right-sidebar>.team-panel:not([data-chat-resized]):has(#ch
 <script src="page-settings.js?v=20261210-paste-height-preference"></script>
 <script src="transfer-docks.js?v=20261218"></script>
 <script src="transfer-trailer-picker.js?v=20261221-selected"></script>
-<script src="app.js?v=20261231-remove-manual-refresh"></script>
+<script src="app.js?v=20261231-vendor-moves"></script>
 <script src="recent-activity.js?v=20261208-recent-activity-pin"></script>
 <script src="duplicate-transfer.js?v=20261203-four-stops"></script>
 <script src="duplicate-day.js?v=20261203-four-stops"></script>

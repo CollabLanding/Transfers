@@ -855,6 +855,7 @@ async function submit(ev){
       E.boardDate.value=p.scheduled_date;
       reset();
       msg("Job added","ok");
+      void loadVendorMoves(0);
     }catch(error){msg("Could not confirm the transfer. Contact an administrator before trying again.","error")}
     finally{E.save.disabled=false}
     return;
@@ -951,7 +952,46 @@ function session(s){
  const next=sessionQueue.then(()=>applySession(s),()=>applySession(s));
  sessionQueue=next.catch(()=>{});return next;
 }
-async function applySession(s){await window.TransfersAccess.ready;if(await window.TransfersAccess.refresh(s)==="Driver")return;setTeamOnlineAccount(s?.user?.id||null);if(!s?.user){boardCatchup=null;boardScheduleDate="";initializedSessionUser=null;renderUsers([],true);boxLinks.reset();slotStatuses.reset();user=null;editorPresenceReady=false;if(presence){await sb.removeChannel(presence);presence=null;}if(dataChannel){await sb.removeChannel(dataChannel);dataChannel=null;}window.TransferEditors?.setLocal(null);window.TransferEditors?.sync([]);E.login.classList.remove("hidden");return}if(initializedSessionUser===s.user.id&&user?.id===s.user.id){user=s.user;return}if(user?.id!==s.user.id)renderUsers([],true);user=s.user;E.login.classList.add("hidden");E.signout.classList.remove("hidden");let r=await sb.from("profiles").select("display_name,bubble_color").eq("id",user.id).maybeSingle();profile=r.data||{display_name:user.email?.split("@")[0]||"User"};E.me.textContent=String(name()).split("@")[0];E.email.textContent=user.email||"";await loadData();if(!window.TransfersAccess.can("view_board")){initializedSessionUser=user.id;reset();return}await slotStatuses.refresh();await boxLinks.refresh();await subscribe();initializedSessionUser=user.id;
+const vendorMoves=$("vendorMoves");
+const vendorPageSize=50;
+let vendorOffset=0,vendorRead=0;
+function hideVendorMoves(){
+ vendorRead++;
+ vendorOffset=0;
+ vendorMoves.classList.add("hidden");
+ $("vendorMovesList").replaceChildren();
+ $("vendorMovesStatus").textContent="";
+}
+async function loadVendorMoves(offset=vendorOffset){
+ if(!live||!user||window.TransfersAccess.role!=="Vendor"||document.hidden)return;
+ const token=++vendorRead,account=user.id;
+ vendorMoves.classList.remove("hidden");
+ if(!$("vendorMovesList").childElementCount)$("vendorMovesStatus").textContent="Loading moves…";
+ const {data,error}=await sb.rpc("get_vendor_moves",{p_offset:offset});
+ if(token!==vendorRead||user?.id!==account||window.TransfersAccess.role!=="Vendor")return;
+ if(error){$("vendorMovesStatus").textContent="Could not load your moves. Retrying shortly.";return;}
+ vendorOffset=offset;
+ $("vendorMovesList").innerHTML=data.slice(0,vendorPageSize).map(move=>{
+  const route=(move.stops||[]).map(stop=>{
+   const dock=stop.dock==null?"":" · Dock "+window.TransferDocks.label(stop.location,stop.dock);
+   return (stop.type?stop.type+" ":"")+stop.location+dock;
+  }).join(" → ");
+  const eta=move.order_status==="In Transit"&&move.manual_eta?" · ETA "+move.manual_eta.slice(0,5)+" CT":"";
+  const status=eta?move.order_status+eta:transferStatusLabel(move).replace(" ETA -:--","");
+  return '<li class="panel" style="padding:10px"><strong>Move #'+esc(move.move_number)+'</strong> · '+esc(status)
+   +'<div>'+esc(route)+'</div><small>'+esc(move.scheduled_date)+' · '+esc(move.scheduled_time?.slice(0,5))+' CT</small></li>';
+ }).join("");
+ $("vendorMovesStatus").textContent=data.length?"":"No moves to show.";
+ $("vendorMovesNewer").disabled=offset===0;
+ $("vendorMovesOlder").disabled=data.length<=vendorPageSize;
+}
+$("vendorMovesNewer").onclick=()=>loadVendorMoves(Math.max(0,vendorOffset-vendorPageSize));
+$("vendorMovesOlder").onclick=()=>loadVendorMoves(vendorOffset+vendorPageSize);
+if(live){
+ setInterval(()=>loadVendorMoves(),30000);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadVendorMoves();});
+}
+async function applySession(s){await window.TransfersAccess.ready;if(await window.TransfersAccess.refresh(s)==="Driver")return;if(!s?.user||s.user.id!==user?.id||window.TransfersAccess.role!=="Vendor")hideVendorMoves();setTeamOnlineAccount(s?.user?.id||null);if(!s?.user){boardCatchup=null;boardScheduleDate="";initializedSessionUser=null;renderUsers([],true);boxLinks.reset();slotStatuses.reset();user=null;editorPresenceReady=false;if(presence){await sb.removeChannel(presence);presence=null;}if(dataChannel){await sb.removeChannel(dataChannel);dataChannel=null;}window.TransferEditors?.setLocal(null);window.TransferEditors?.sync([]);E.login.classList.remove("hidden");return}if(initializedSessionUser===s.user.id&&user?.id===s.user.id){user=s.user;return}if(user?.id!==s.user.id)renderUsers([],true);user=s.user;E.login.classList.add("hidden");E.signout.classList.remove("hidden");let r=await sb.from("profiles").select("display_name,bubble_color").eq("id",user.id).maybeSingle();profile=r.data||{display_name:user.email?.split("@")[0]||"User"};E.me.textContent=String(name()).split("@")[0];E.email.textContent=user.email||"";await loadData();if(window.TransfersAccess.role==="Vendor")void loadVendorMoves(0);if(!window.TransfersAccess.can("view_board")){initializedSessionUser=user.id;reset();return}await slotStatuses.refresh();await boxLinks.refresh();await subscribe();initializedSessionUser=user.id;
  const job=new URLSearchParams(location.search).get("job");
  if(job)await openTransferEditor(job,{reveal:true});
 }
