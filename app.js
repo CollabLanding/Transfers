@@ -625,22 +625,13 @@ function handleTransferRealtime(payload){
  queueLiveLanes([previous?.driver,next?.driver],full);
 }
 // Reconcile the displayed day after a missed live event without resetting the editor.
-let boardCatchup=null,lastBoardSync=null;
-const boardSyncTime=new Intl.DateTimeFormat(undefined,{timeZone:"America/Chicago",hour:"numeric",minute:"2-digit",second:"2-digit",timeZoneName:"short"});
-const boardSyncLabel=$("boardSyncStatus"),boardRefresh=$("refreshTransferBoard");
-function boardSyncStatus(message){
- boardSyncLabel.textContent=message;
-}
-boardRefresh.onclick=()=>catchUpBoard();
+let boardCatchup=null;
 async function catchUpBoard(){
  if(!live||!user||document.hidden||!window.TransfersAccess.can("view_board"))return;
  const date=E.boardDate.value,account=user.id;
  if(!date||(boardCatchup?.date===date&&boardCatchup.account===account))return;
  const request={date,account};
  boardCatchup=request;
- boardRefresh.disabled=true;
- if(lastBoardSync?.date!==date||lastBoardSync.account!==account)lastBoardSync=null;
- if(!lastBoardSync)boardSyncStatus("Syncing board…");
  const baseline=new Map(items.map(item=>[item.id,item]));
  const isCurrent=()=>boardCatchup===request&&E.boardDate.value===date&&user?.id===account&&window.TransfersAccess.can("view_board");
  try{
@@ -675,15 +666,10 @@ async function catchUpBoard(){
   ]);
   if(!isCurrent())return;
   if(parts.some(ok=>!ok))throw new Error("Some board data could not be refreshed.");
-  lastBoardSync={date,account,at:new Date()};
-  boardSyncStatus("Last synced "+boardSyncTime.format(lastBoardSync.at));
  }catch(error){
-  if(isCurrent())boardSyncStatus(lastBoardSync
-   ?"Sync incomplete · Last synced "+boardSyncTime.format(lastBoardSync.at)
-   :"Sync incomplete · Use Refresh Board");
   console.warn("Could not refresh the transfer board:",error);
  }finally{
-  if(boardCatchup===request){boardCatchup=null;boardRefresh.disabled=false;}
+  if(boardCatchup===request)boardCatchup=null;
  }
 }
 if(live){
@@ -965,7 +951,7 @@ function session(s){
  const next=sessionQueue.then(()=>applySession(s),()=>applySession(s));
  sessionQueue=next.catch(()=>{});return next;
 }
-async function applySession(s){await window.TransfersAccess.ready;if(await window.TransfersAccess.refresh(s)==="Driver")return;setTeamOnlineAccount(s?.user?.id||null);if(!s?.user){boardCatchup=null;lastBoardSync=null;boardScheduleDate="";boardSyncStatus("");boardRefresh.disabled=false;initializedSessionUser=null;renderUsers([],true);boxLinks.reset();slotStatuses.reset();user=null;editorPresenceReady=false;if(presence){await sb.removeChannel(presence);presence=null;}if(dataChannel){await sb.removeChannel(dataChannel);dataChannel=null;}window.TransferEditors?.setLocal(null);window.TransferEditors?.sync([]);E.login.classList.remove("hidden");return}if(initializedSessionUser===s.user.id&&user?.id===s.user.id){user=s.user;return}if(user?.id!==s.user.id)renderUsers([],true);user=s.user;E.login.classList.add("hidden");E.signout.classList.remove("hidden");let r=await sb.from("profiles").select("display_name,bubble_color").eq("id",user.id).maybeSingle();profile=r.data||{display_name:user.email?.split("@")[0]||"User"};E.me.textContent=String(name()).split("@")[0];E.email.textContent=user.email||"";await loadData();if(!window.TransfersAccess.can("view_board")){initializedSessionUser=user.id;reset();return}await slotStatuses.refresh();await boxLinks.refresh();await subscribe();initializedSessionUser=user.id;
+async function applySession(s){await window.TransfersAccess.ready;if(await window.TransfersAccess.refresh(s)==="Driver")return;setTeamOnlineAccount(s?.user?.id||null);if(!s?.user){boardCatchup=null;boardScheduleDate="";initializedSessionUser=null;renderUsers([],true);boxLinks.reset();slotStatuses.reset();user=null;editorPresenceReady=false;if(presence){await sb.removeChannel(presence);presence=null;}if(dataChannel){await sb.removeChannel(dataChannel);dataChannel=null;}window.TransferEditors?.setLocal(null);window.TransferEditors?.sync([]);E.login.classList.remove("hidden");return}if(initializedSessionUser===s.user.id&&user?.id===s.user.id){user=s.user;return}if(user?.id!==s.user.id)renderUsers([],true);user=s.user;E.login.classList.add("hidden");E.signout.classList.remove("hidden");let r=await sb.from("profiles").select("display_name,bubble_color").eq("id",user.id).maybeSingle();profile=r.data||{display_name:user.email?.split("@")[0]||"User"};E.me.textContent=String(name()).split("@")[0];E.email.textContent=user.email||"";await loadData();if(!window.TransfersAccess.can("view_board")){initializedSessionUser=user.id;reset();return}await slotStatuses.refresh();await boxLinks.refresh();await subscribe();initializedSessionUser=user.id;
  const job=new URLSearchParams(location.search).get("job");
  if(job)await openTransferEditor(job,{reveal:true});
 }
