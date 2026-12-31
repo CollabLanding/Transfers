@@ -63,11 +63,22 @@
   if(r.error){message.textContent=r.error.message;rows.innerHTML="";return}
   const driverOptions=await sb.rpc("get_driver_account_options");
   const {slots=[],assignments={}}=driverOptions.data||{};
-  rows.innerHTML=(r.data||[]).map(u=>{
+  const roleOrder=["Owner","Admin","User","Driver","Vendor"];
+  const groups=new Map(roleOrder.map(role=>[role,[]]));
+  for(const user of r.data||[]){
+   const role=user.role||"Unassigned";
+   if(!groups.has(role))groups.set(role,[]);
+   groups.get(role).push(user);
+  }
+  const renderUser=u=>{
    const locked=u.role==="Owner"||u.id===window.TransfersAccess.userId;
    return '<tr data-user-id="'+esc(u.id)+'"><td>'+esc(u.email)+'</td><td class="user-display-name">'+esc(u.display_name)+'</td><td>'+(locked?esc(u.role)+(u.role==="Owner"?' · Protected':' · Your account'):'<select aria-label="Role for '+esc(u.email)+'"><option value="Vendor"'+(u.role==="Vendor"?' selected':'')+'>Vendor</option><option value="User"'+(u.role==="User"?' selected':'')+'>User</option><option value="Admin"'+(u.role==="Admin"?' selected':'')+'>Admin</option></select>')+'</td><td>'+(locked?'':'<button type="button">Save</button>')+'</td></tr>';
-  }).join("");
-  for(const row of rows.querySelectorAll("tr")){
+  };
+  rows.innerHTML=[...groups].filter(([,users])=>users.length).map(([role,users])=>
+   '<tr class="user-role-heading"><th colspan="4">'+esc(role)+' · '+users.length+'</th></tr>'
+   +users.sort((a,b)=>String(a.email||"").localeCompare(String(b.email||""))).map(renderUser).join("")
+  ).join("");
+  for(const row of rows.querySelectorAll("tr[data-user-id]")){
    const role=row.querySelector("select");
    if(!role||driverOptions.error)continue;
    const user=r.data.find(u=>u.id===row.dataset.userId);
