@@ -18,7 +18,10 @@
   <script src="access-control.js?v=20261224-analytics"></script>
 <script src="popup-dismiss.js?v=20261016" defer></script>
 <script src="site-language.js?v=20261202-language-labels" defer></script>
-<style>.user-access-table .user-role-heading th{background:var(--bg);text-align:left;color:var(--text)}</style>
+<style>
+.user-access-table .user-role-heading th{background:var(--bg);text-align:left;color:var(--text)}
+.user-access-table .user-group-heading th{text-align:left;padding-inline-start:18px;color:var(--muted)}
+</style>
 <style>
 #vendorViewDialog fieldset{margin:12px 0;border:1px solid var(--line);border-radius:8px}
 #vendorViewDialog label{display:flex;flex-direction:row;justify-content:flex-start;text-align:left;align-items:center;gap:8px;margin:0;padding:4px}
@@ -75,9 +78,8 @@ summary.vendor-preview-input{display:list-item;cursor:pointer}
 <main class="user-access-main">
  <section class="panel">
   <div class="panelhead"><h1>User Access</h1><div class="user-access-tools"><button id="refreshUsers" type="button">Refresh</button><button id="permissionsButton" data-admin-only type="button">Permissions</button></div></div>
-  <p>Owner and Admin have full access. Regular users have the Transfers board and build-transfer panel. Vendors can only build new transfers. New accounts start as Vendor.</p>
   <p id="usersMessage" role="status"></p>
-  <div style="overflow:auto"><table class="user-access-table"><thead><tr><th>Email</th><th class="user-display-name">Name</th><th>Role</th><th></th></tr></thead><tbody id="userAccessRows"></tbody></table></div>
+  <div style="overflow:auto"><table class="user-access-table"><thead><tr><th>Email</th><th class="user-display-name">Name</th><th>Role</th><th>Company / Department</th><th></th></tr></thead><tbody id="userAccessRows"></tbody></table></div>
  </section>
 </main>
 <dialog id="vendorViewDialog" class="permissions-dialog" aria-labelledby="vendorViewTitle">
@@ -102,6 +104,15 @@ summary.vendor-preview-input{display:list-item;cursor:pointer}
  </fieldset>
  <div class="permissions-footer"><p id="vendorViewMessage" role="status"></p><button id="saveVendorView" class="primary" type="button" disabled>Save Vendor View</button></div>
 </dialog>
+<dialog id="userGroupDialog" class="permissions-dialog" aria-labelledby="userGroupTitle" style="max-width:420px">
+ <form id="userGroupForm">
+  <div class="panelhead"><h2 id="userGroupTitle">Edit group</h2><button id="closeUserGroup" class="iconbtn" type="button" aria-label="Close group editor">×</button></div>
+  <p id="userGroupAccount"></p>
+  <label><span id="userGroupLabel"></span><input id="userGroupName" type="text" list="userGroupSuggestions" maxlength="80" autocomplete="off"></label>
+  <datalist id="userGroupSuggestions"></datalist>
+  <div class="permissions-footer"><p id="userGroupMessage" role="status"></p><button id="saveUserGroup" class="primary" type="submit">Save group</button></div>
+ </form>
+</dialog>
 <dialog id="permissionsDialog" class="permissions-dialog" aria-labelledby="permissionsTitle">
  <div class="panelhead"><h2 id="permissionsTitle">Permissions</h2><button id="closePermissions" class="iconbtn" type="button" aria-label="Close permissions">×</button></div>
  <p id="permissionsHelp">Checked boxes allow a feature. Admins can change User and Vendor permissions. Only the Owner can change Admin permissions. Required parent features are selected automatically.</p>
@@ -109,7 +120,7 @@ summary.vendor-preview-input{display:list-item;cursor:pointer}
  <div class="permissions-footer"><p id="permissionsMessage" role="status"></p><button id="savePermissions" class="primary" type="button">Save Permissions</button></div>
 </dialog>
 <script src="theme.js?v=20261009-permissions"></script>
-<script src="users.js?v=20261231-directional-vendor-locations"></script>
+<script src="users.js?v=20261231-company-department-groups"></script>
 <script src="user-profile.js?v=20261202-profile-settings"></script>
 <script src="visitor-share.js?v=20261022-simple" defer></script>
 </body></html>

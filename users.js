@@ -106,12 +106,55 @@
   }
  };
 
+ const groupKind=role=>["Driver","Vendor"].includes(role)?"company":["Admin","User"].includes(role)?"department":"";
+ const groupLabels={company:"Company",department:"Department"};
+ const groupDialog=document.getElementById("userGroupDialog"),groupName=document.getElementById("userGroupName");
+ const groupNotice=document.getElementById("userGroupMessage"),saveGroup=document.getElementById("saveUserGroup");
+ let userGroups={},editingGroup=null;
+ document.getElementById("closeUserGroup").onclick=()=>groupDialog.close();
+ rows.addEventListener("click",event=>{
+  const button=event.target.closest("[data-edit-group]");
+  if(!button)return;
+  const row=button.closest("tr"),kind=button.dataset.editGroup,id=row.dataset.userId;
+  editingGroup={id,kind};
+  document.getElementById("userGroupTitle").textContent="Edit "+groupLabels[kind].toLowerCase();
+  document.getElementById("userGroupLabel").textContent=groupLabels[kind];
+  document.getElementById("userGroupAccount").textContent=row.cells[0].textContent;
+  const names=new Set(Object.values(userGroups).map(group=>group[kind]).filter(Boolean));
+  document.getElementById("userGroupSuggestions").replaceChildren(...[...names].sort().map(name=>new Option(name,name)));
+  groupName.value=userGroups[id]?.[kind]||"";
+  groupNotice.textContent="";
+  saveGroup.disabled=false;
+  groupDialog.showModal();
+  groupName.focus();
+ });
+ document.getElementById("userGroupForm").onsubmit=async event=>{
+  event.preventDefault();
+  const account=editingGroup;
+  if(!account||saveGroup.disabled)return;
+  const kind=account.kind;
+  const input=groupName.value.trim();
+  const existing=Object.values(userGroups).map(group=>group[kind]).find(name=>name?.toLowerCase()===input.toLowerCase());
+  saveGroup.disabled=true;
+  groupNotice.textContent="Saving…";
+  try{
+   const {error}=await sb.rpc("set_transfer_user_group",{p_user_id:account.id,p_kind:kind,p_name:existing||input});
+   if(error){if(editingGroup===account)groupNotice.textContent=error.message;return;}
+   if(editingGroup===account&&groupDialog.open)groupDialog.close();
+   await load();
+  }catch{if(editingGroup===account)groupNotice.textContent="Could not save the group.";}
+  finally{if(editingGroup===account)saveGroup.disabled=false;}
+ };
+
  async function load(){
   if(!window.TransfersAccess.can("manage_users"))return;
   message.textContent="Loading users…";
   const r=await sb.rpc("list_transfer_users");
   if(r.error){message.textContent=r.error.message;rows.innerHTML="";return}
-  const driverOptions=await sb.rpc("get_driver_account_options");
+  const [driverOptions,groupResult]=await Promise.all([
+   sb.rpc("get_driver_account_options"),sb.rpc("get_transfer_user_groups")
+  ]);
+  userGroups=groupResult.data||{};
   const {slots=[],assignments={}}=driverOptions.data||{};
   const roleOrder=["Owner","Admin","User","Driver","Vendor"];
   const groups=new Map(roleOrder.map(role=>[role,[]]));
@@ -122,12 +165,27 @@
   }
   const renderUser=u=>{
    const locked=u.role==="Owner"||u.id===window.TransfersAccess.userId;
-   return '<tr data-user-id="'+esc(u.id)+'"><td>'+esc(u.email)+'</td><td class="user-display-name">'+esc(u.display_name)+'</td><td>'+(locked?esc(u.role)+(u.role==="Owner"?' · Protected':' · Your account'):'<select aria-label="Role for '+esc(u.email)+'"><option value="Vendor"'+(u.role==="Vendor"?' selected':'')+'>Vendor</option><option value="User"'+(u.role==="User"?' selected':'')+'>User</option><option value="Admin"'+(u.role==="Admin"?' selected':'')+'>Admin</option></select>')+'</td><td>'+(locked?'':'<button type="button" data-save-role>Save</button>')+(u.role==="Vendor"||!u.role?' <button type="button" data-vendor-view>Vendor View</button>':'')+'</td></tr>';
+   const kind=groupKind(u.role);
+   const group=kind&&!groupResult.error?'<button type="button" data-edit-group="'+kind+'" aria-label="Edit '+kind+' for '+esc(u.email)+'">'+esc(userGroups[u.id]?.[kind]||"Set "+kind)+'</button>':"";
+   return '<tr data-user-id="'+esc(u.id)+'"><td>'+esc(u.email)+'</td><td class="user-display-name">'+esc(u.display_name)+'</td><td>'+(locked?esc(u.role)+(u.role==="Owner"?' · Protected':' · Your account'):'<select aria-label="Role for '+esc(u.email)+'"><option value="Vendor"'+(u.role==="Vendor"?' selected':'')+'>Vendor</option><option value="User"'+(u.role==="User"?' selected':'')+'>User</option><option value="Admin"'+(u.role==="Admin"?' selected':'')+'>Admin</option></select>')+'</td><td>'+group+'</td><td>'+(locked?'':'<button type="button" data-save-role>Save</button>')+(u.role==="Vendor"||!u.role?' <button type="button" data-vendor-view>Vendor View</button>':'')+'</td></tr>';
   };
-  rows.innerHTML=[...groups].filter(([,users])=>users.length).map(([role,users])=>
-   '<tr class="user-role-heading"><th colspan="4">'+esc(role)+' · '+users.length+'</th></tr>'
-   +users.sort((a,b)=>String(a.email||"").localeCompare(String(b.email||""))).map(renderUser).join("")
-  ).join("");
+  const renderGroup=(name,users)=>'<tr class="user-group-heading"><th colspan="5">'+esc(name)+' · '+users.length+'</th></tr>'
+   +users.map(renderUser).join("");
+  rows.innerHTML=[...groups].filter(([,users])=>users.length).map(([role,users])=>{
+   users.sort((a,b)=>String(a.email||"").localeCompare(String(b.email||"")));
+   const heading='<tr class="user-role-heading"><th colspan="5">'+esc(role)+' · '+users.length+'</th></tr>';
+   const kind=groupKind(role);
+   if(!kind||groupResult.error)return heading+users.map(renderUser).join("");
+   const subgroups=new Map();
+   for(const user of users){
+    const name=userGroups[user.id]?.[kind]||"";
+    const key=name.toLowerCase();
+    if(!subgroups.has(key))subgroups.set(key,{name,users:[]});
+    subgroups.get(key).users.push(user);
+   }
+   return heading+[...subgroups.values()].sort((a,b)=>Number(!a.name)-Number(!b.name)||a.name.localeCompare(b.name))
+    .map(group=>renderGroup(group.name||("No "+kind),group.users)).join("");
+  }).join("");
   for(const row of rows.querySelectorAll("tr[data-user-id]")){
    const role=row.querySelector("select");
    if(!role||driverOptions.error)continue;
@@ -158,7 +216,7 @@
    if(r.error){message.textContent=r.error.message;return}
    await load();message.textContent="Role saved.";
   });
-  message.textContent=(r.data||[]).length+" registered users";
+  message.textContent=groupResult.error?"Could not load companies and departments: "+groupResult.error.message:(r.data||[]).length+" registered users";
  }
  document.getElementById("refreshUsers").onclick=load;
  if(window.TransfersAccess.can("manage_users"))await load();else{document.querySelector(".user-access-table")?.setAttribute("hidden","");message.textContent="User management is disabled for your role.";document.getElementById("refreshUsers").hidden=true}
