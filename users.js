@@ -107,44 +107,75 @@
  };
 
  const groupKind=role=>["Driver","Vendor"].includes(role)?"company":["Admin","User"].includes(role)?"department":"";
- const groupLabels={company:"Company",department:"Department"};
- const groupDialog=document.getElementById("userGroupDialog"),groupName=document.getElementById("userGroupName");
- const groupNotice=document.getElementById("userGroupMessage"),saveGroup=document.getElementById("saveUserGroup");
- let userGroups={},editingGroup=null;
- document.getElementById("closeUserGroup").onclick=()=>groupDialog.close();
- rows.addEventListener("click",event=>{
-  const button=event.target.closest("[data-edit-group]");
-  if(!button)return;
-  const row=button.closest("tr"),kind=button.dataset.editGroup,id=row.dataset.userId;
-  editingGroup={id,kind};
-  document.getElementById("userGroupTitle").textContent="Edit "+groupLabels[kind].toLowerCase();
-  document.getElementById("userGroupLabel").textContent=groupLabels[kind];
-  document.getElementById("userGroupAccount").textContent=row.cells[0].textContent;
-  const names=new Set(Object.values(userGroups).map(group=>group[kind]).filter(Boolean));
-  document.getElementById("userGroupSuggestions").replaceChildren(...[...names].sort().map(name=>new Option(name,name)));
-  groupName.value=userGroups[id]?.[kind]||"";
-  groupNotice.textContent="";
-  saveGroup.disabled=false;
-  groupDialog.showModal();
-  groupName.focus();
- });
- document.getElementById("userGroupForm").onsubmit=async event=>{
-  event.preventDefault();
-  const account=editingGroup;
-  if(!account||saveGroup.disabled)return;
-  const kind=account.kind;
-  const input=groupName.value.trim();
-  const existing=Object.values(userGroups).map(group=>group[kind]).find(name=>name?.toLowerCase()===input.toLowerCase());
-  saveGroup.disabled=true;
-  groupNotice.textContent="Saving…";
+ let userGroups={},groupSaving=false;
+ function groupNames(kind,current=""){
+  const names=new Map();
+  for(const name of [current,...Object.values(userGroups).map(group=>group[kind])].filter(Boolean)){
+   const key=name.toLowerCase();
+   if(!names.has(key))names.set(key,name);
+  }
+  return [...names.values()].sort((a,b)=>a.localeCompare(b));
+ }
+ function renderGroupControl(user,kind){
+  const current=userGroups[user.id]?.[kind]||"";
+  const choices=groupNames(kind,current).map(name=>
+   '<option value="'+esc(name)+'"'+(name===current?' selected':'')+'>'+esc(name)+'</option>'
+  ).join("");
+  return '<select data-group-select="'+kind+'" data-current="'+esc(current)+'" aria-label="'+kind+' for '+esc(user.email)+'">'
+   +'<option value="">No '+kind+'</option>'+choices+'<option data-new-group>New</option></select>'
+   +'<form class="new-user-group" hidden>'
+   +'<input required maxlength="80" placeholder="New '+kind+'" aria-label="New '+kind+' for '+esc(user.email)+'">'
+   +'<button type="submit">Add</button><button type="button" data-cancel-group>Cancel</button></form>';
+ }
+ async function saveAccountGroup(select,name){
+  if(groupSaving)return;
+  const row=select.closest("tr"),kind=select.dataset.groupSelect;
+  const form=select.nextElementSibling;
+  groupSaving=true;
+  const controls=[...rows.querySelectorAll("[data-group-select],.new-user-group input,.new-user-group button")];
+  controls.forEach(control=>{control.disabled=true;});
+  message.textContent="Saving "+kind+"…";
   try{
-   const {error}=await sb.rpc("set_transfer_user_group",{p_user_id:account.id,p_kind:kind,p_name:existing||input});
-   if(error){if(editingGroup===account)groupNotice.textContent=error.message;return;}
-   if(editingGroup===account&&groupDialog.open)groupDialog.close();
+   const {error}=await sb.rpc("set_transfer_user_group",{p_user_id:row.dataset.userId,p_kind:kind,p_name:name});
+   if(error)throw error;
    await load();
-  }catch{if(editingGroup===account)groupNotice.textContent="Could not save the group.";}
-  finally{if(editingGroup===account)saveGroup.disabled=false;}
- };
+  }catch(error){
+   if(form.hidden)select.value=select.dataset.current;
+   message.textContent=error.message||"Could not save the "+kind+".";
+  }finally{
+   groupSaving=false;
+   controls.forEach(control=>{control.disabled=false;});
+  }
+ }
+ rows.addEventListener("change",event=>{
+  const select=event.target;
+  if(!select.matches("[data-group-select]")||groupSaving)return;
+  const form=select.nextElementSibling;
+  form.hidden=!select.selectedOptions[0]?.hasAttribute("data-new-group");
+  if(!form.hidden){
+   form.reset();
+   form.querySelector("input").focus();
+  }else if(select.value!==select.dataset.current){
+   void saveAccountGroup(select,select.value);
+  }
+ });
+ rows.addEventListener("submit",event=>{
+  const form=event.target;
+  if(!form.matches(".new-user-group"))return;
+  event.preventDefault();
+  const select=form.previousElementSibling,field=form.querySelector("input"),name=field.value.trim();
+  if(!name){field.focus();return;}
+  const existing=groupNames(select.dataset.groupSelect).find(value=>value.toLowerCase()===name.toLowerCase());
+  void saveAccountGroup(select,existing||name);
+ });
+ rows.addEventListener("click",event=>{
+  const button=event.target.closest("[data-cancel-group]");
+  if(!button)return;
+  const form=button.closest(".new-user-group"),select=form.previousElementSibling;
+  form.hidden=true;
+  select.value=select.dataset.current;
+  select.focus();
+ });
 
  async function load(){
   if(!window.TransfersAccess.can("manage_users"))return;
@@ -166,8 +197,8 @@
   const renderUser=u=>{
    const locked=u.role==="Owner"||u.id===window.TransfersAccess.userId;
    const kind=groupKind(u.role);
-   const group=kind&&!groupResult.error?'<button type="button" data-edit-group="'+kind+'" aria-label="Edit '+kind+' for '+esc(u.email)+'">'+esc(userGroups[u.id]?.[kind]||"Set "+kind)+'</button>':"";
-   return '<tr data-user-id="'+esc(u.id)+'"><td>'+esc(u.email)+'</td><td class="user-display-name">'+esc(u.display_name)+'</td><td>'+(locked?esc(u.role)+(u.role==="Owner"?' · Protected':' · Your account'):'<select aria-label="Role for '+esc(u.email)+'"><option value="Vendor"'+(u.role==="Vendor"?' selected':'')+'>Vendor</option><option value="User"'+(u.role==="User"?' selected':'')+'>User</option><option value="Admin"'+(u.role==="Admin"?' selected':'')+'>Admin</option></select>')+'</td><td>'+group+'</td><td>'+(locked?'':'<button type="button" data-save-role>Save</button>')+(u.role==="Vendor"||!u.role?' <button type="button" data-vendor-view>Vendor View</button>':'')+'</td></tr>';
+   const group=kind&&!groupResult.error?renderGroupControl(u,kind):"";
+   return '<tr data-user-id="'+esc(u.id)+'"><td>'+esc(u.email)+'</td><td class="user-display-name">'+esc(u.display_name)+'</td><td>'+(locked?esc(u.role)+(u.role==="Owner"?' · Protected':' · Your account'):'<select data-account-role aria-label="Role for '+esc(u.email)+'"><option value="Vendor"'+(u.role==="Vendor"?' selected':'')+'>Vendor</option><option value="User"'+(u.role==="User"?' selected':'')+'>User</option><option value="Admin"'+(u.role==="Admin"?' selected':'')+'>Admin</option></select>')+'</td><td>'+group+'</td><td>'+(locked?'':'<button type="button" data-save-role>Save</button>')+(u.role==="Vendor"||!u.role?' <button type="button" data-vendor-view>Vendor View</button>':'')+'</td></tr>';
   };
   const renderGroup=(name,users)=>'<tr class="user-group-heading"><th colspan="5">'+esc(name)+' · '+users.length+'</th></tr>'
    +users.map(renderUser).join("");
@@ -187,7 +218,7 @@
     .map(group=>renderGroup(group.name||("No "+kind),group.users)).join("");
   }).join("");
   for(const row of rows.querySelectorAll("tr[data-user-id]")){
-   const role=row.querySelector("select");
+   const role=row.querySelector("[data-account-role]");
    if(!role||driverOptions.error)continue;
    const user=r.data.find(u=>u.id===row.dataset.userId);
    const assigned=assignments[user.id];
@@ -207,7 +238,7 @@
   }
   rows.querySelectorAll("[data-save-role]").forEach(button=>button.onclick=async()=>{
    const row=button.closest("tr");button.disabled=true;
-   const role=row.querySelector("select").value;
+   const role=row.querySelector("[data-account-role]").value;
    const slot=row.querySelector("[data-driver-slot]")?.value;
    const r=role==="Driver"
     ? await sb.rpc("assign_transfer_driver_account",{p_user_id:row.dataset.userId,p_driver_slot:slot})
