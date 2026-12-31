@@ -59,12 +59,6 @@
  const vendorView=document.getElementById("vendorViewDialog");
  const vendorFields=document.getElementById("vendorViewFields"),vendorLocations=document.getElementById("vendorViewLocations");
  const fieldChecks=document.getElementById("vendorFieldChecks"),locationLists=[...vendorFields.querySelectorAll("[data-vendor-locations]")];
- vendorFields.addEventListener("change",event=>{
-  if(!event.target.matches("[data-vendor-location]"))return;
-  for(const input of vendorFields.querySelectorAll("[data-vendor-location]")){
-   if(input.value===event.target.value)input.checked=event.target.checked;
-  }
- });
  const vendorMessage=document.getElementById("vendorViewMessage"),saveVendorView=document.getElementById("saveVendorView");
  const fieldLabels=[["move_number","Move number"],["scheduled_date","Scheduled date"],["scheduled_time","Scheduled time"],["pickup","Pickup locations"],["drop","Drop locations"],["docks","Dock numbers"],["stop_type","Pickup / Drop labels"],["order_status","Load status"],["eta","ETA"],["status_actions","Loading / Loaded buttons"]];
  let editingVendor=null;
@@ -88,8 +82,8 @@
   fieldChecks.innerHTML=fieldLabels.map(([key,label])=>checkbox(key,label,!data.hidden_fields.includes(key))).join("");
   for(const input of vendorFields.querySelectorAll('input[value^="build_"]'))input.checked=!data.hidden_fields.includes(input.value);
   for(const list of locationLists){
-   list.innerHTML=data.locations.map(({name,allowed})=>checkbox(name,name,allowed)).join("");
-   list.querySelectorAll("input").forEach(input=>{input.dataset.vendorLocation="";});
+   const permission=list.dataset.vendorLocations==="pickup"?"pickup_allowed":"drop_allowed";
+   list.innerHTML=data.locations.map(location=>checkbox(location.name,location.name,location[permission])).join("");
   }
   vendorFields.disabled=vendorLocations.disabled=saveVendorView.disabled=false;
   vendorMessage.textContent="";
@@ -99,11 +93,13 @@
   const vendor=editingVendor;
   const unchecked=(container,selector)=>Array.from(container.querySelectorAll(selector),input=>input.value);
   const hidden=[...unchecked(fieldChecks,"input:not(:checked)"),...unchecked(vendorFields,'input[value^="build_"]:not(:checked)')];
-  const blocked=unchecked(locationLists[0],"input:not(:checked)");
+  const blocked=Object.fromEntries(locationLists.map(list=>[
+   list.dataset.vendorLocations,unchecked(list,"input:not(:checked)")
+  ]));
   vendorFields.disabled=vendorLocations.disabled=saveVendorView.disabled=true;
   vendorMessage.textContent="Saving Vendor View…";
   try{
-   const {error}=await sb.rpc("save_vendor_view_editor",{p_vendor:vendor.id,p_hidden:hidden,p_blocked:blocked});
+   const {error}=await sb.rpc("save_vendor_view_editor",{p_vendor:vendor.id,p_hidden:hidden,p_pickup_blocked:blocked.pickup,p_drop_blocked:blocked.drop});
    if(editingVendor===vendor&&vendorView.open)vendorMessage.textContent=error?error.message:"Vendor View saved.";
   }finally{
    if(editingVendor===vendor)vendorFields.disabled=vendorLocations.disabled=saveVendorView.disabled=false;

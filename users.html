@@ -89,8 +89,8 @@ summary.vendor-preview-input{display:list-item;cursor:pointer}
   <div class="vendor-form-pair"><div><label><input type="checkbox" value="build_driver"> Driver</label><span class="vendor-preview-input">Planning</span></div><div><label><input type="checkbox" value="build_status"> Order Status</label><span class="vendor-preview-input">Planned</span></div></div>
   <div class="vendor-form-route">
    <span>Location</span><span>Type</span><span>Status</span><label><input type="checkbox" value="build_docks"> Dock</label>
-   <details><summary class="vendor-preview-input">Select origin</summary><div data-vendor-locations></div></details><strong>Pickup</strong><span>—</span><span class="vendor-preview-input">—</span>
-   <details><summary class="vendor-preview-input">Select destination</summary><div data-vendor-locations></div></details><strong>Drop</strong><span>—</span><span class="vendor-preview-input">—</span>
+   <details><summary class="vendor-preview-input">Select origin</summary><div data-vendor-locations="pickup"></div></details><strong>Pickup</strong><span>—</span><span class="vendor-preview-input">—</span>
+   <details><summary class="vendor-preview-input">Select destination</summary><div data-vendor-locations="drop"></div></details><strong>Drop</strong><span>—</span><span class="vendor-preview-input">—</span>
   </div>
   <div class="vendor-form-actions"><label><input type="checkbox" value="build_pickup"> Add Pickup</label><label><input type="checkbox" value="build_drop"> Add Drop</label></div>
   <div><label><input type="checkbox" value="build_notes"> Notes</label><span class="vendor-preview-input">&nbsp;</span></div>
@@ -109,7 +109,7 @@ summary.vendor-preview-input{display:list-item;cursor:pointer}
  <div class="permissions-footer"><p id="permissionsMessage" role="status"></p><button id="savePermissions" class="primary" type="button">Save Permissions</button></div>
 </dialog>
 <script src="theme.js?v=20261009-permissions"></script>
-<script src="users.js?v=20261231-visual-vendor-editor"></script>
+<script src="users.js?v=20261231-directional-vendor-locations"></script>
 <script src="user-profile.js?v=20261202-profile-settings"></script>
 <script src="visitor-share.js?v=20261022-simple" defer></script>
 </body></html>
