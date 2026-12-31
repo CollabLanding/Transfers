@@ -104,12 +104,15 @@ html[data-left-sidebar-access="false"] main.transfer-layout>.transfer-sidebar{di
   #form .packing-schedule-row #date,
   #form .packing-schedule-row #time{
     box-sizing:border-box;
-    min-inline-size:0;
-    inline-size:min(100%, 126px);
+    min-width:0;
+    width:112px;
+    max-width:100%;
+    flex:none;
+    align-self:flex-start;
     padding-inline:7px;
     text-align:left;
   }
-  #form .packing-schedule-row #time{inline-size:min(100%, 105px)}
+  #form .packing-schedule-row #time{width:88px}
   #form .packing-schedule-row input::-webkit-date-and-time-value{
     margin-block:0;
     margin-inline:0;
