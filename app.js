@@ -954,15 +954,17 @@ function session(s){
 }
 const vendorMoves=$("vendorMoves");
 const vendorPageSize=50;
-let vendorOffset=0,vendorRead=0;
+let vendorOffset=0,vendorRead=0,vendorSaving=false;
 function hideVendorMoves(){
  vendorRead++;
  vendorOffset=0;
  vendorMoves.classList.add("hidden");
  $("vendorMovesList").replaceChildren();
  $("vendorMovesStatus").textContent="";
+ $("vendorMoveSaveStatus").textContent="";
 }
 async function loadVendorMoves(offset=vendorOffset){
+ if(vendorSaving)return;
  if(!live||!user||window.TransfersAccess.role!=="Vendor"||document.hidden)return;
  const token=++vendorRead,account=user.id;
  vendorMoves.classList.remove("hidden");
@@ -978,13 +980,45 @@ async function loadVendorMoves(offset=vendorOffset){
   }).join(" → ");
   const eta=move.order_status==="In Transit"&&move.manual_eta?" · ETA "+move.manual_eta.slice(0,5)+" CT":"";
   const status=eta?move.order_status+eta:transferStatusLabel(move).replace(" ETA -:--","");
+  const controls=move.vendor_can_update
+   ? (move.order_status==="Planned"?["Loading","Loaded"]:["Loaded"]).map(next=>
+    '<button type="button" data-vendor-move="'+esc(move.id)+'" data-expected="'+esc(move.order_status)
+    +'" data-next="'+next+'" aria-label="Mark move '+esc(move.move_number)+' '+next+'">Mark '+next+'</button>'
+   ).join(" ")
+   : "";
   return '<li class="panel" style="padding:10px"><strong>Move #'+esc(move.move_number)+'</strong> · '+esc(status)
-   +'<div>'+esc(route)+'</div><small>'+esc(move.scheduled_date)+' · '+esc(move.scheduled_time?.slice(0,5))+' CT</small></li>';
+   +'<div>'+esc(route)+'</div><small>'+esc(move.scheduled_date)+' · '+esc(move.scheduled_time?.slice(0,5))+' CT</small>'
+   +(controls?'<div class="transfer-actions">'+controls+'</div>':'')+'</li>';
  }).join("");
  $("vendorMovesStatus").textContent=data.length?"":"No moves to show.";
  $("vendorMovesNewer").disabled=offset===0;
  $("vendorMovesOlder").disabled=data.length<=vendorPageSize;
 }
+$("vendorMovesList").addEventListener("click",async event=>{
+ const button=event.target.closest("[data-vendor-move]");
+ if(!button||vendorSaving||!user||window.TransfersAccess.role!=="Vendor")return;
+ const account=user.id;
+ const notice=$("vendorMoveSaveStatus");
+ vendorSaving=true;
+ vendorRead++;
+ const buttons=[$("vendorMovesNewer"),$("vendorMovesOlder"),...$("vendorMovesList").querySelectorAll("button")];
+ const previous=buttons.map(control=>control.disabled);
+ buttons.forEach(control=>{control.disabled=true;});
+ notice.textContent="Saving status…";
+ try{
+  const {error}=await sb.rpc("update_vendor_move_status",{
+   p_id:button.dataset.vendorMove,p_expected:button.dataset.expected,p_status:button.dataset.next
+  });
+  if(user?.id===account&&window.TransfersAccess.role==="Vendor")
+   notice.textContent=error?"Could not update this move. Its status may have changed or passed to dispatch.":"Move marked "+button.dataset.next+".";
+ }catch{
+  if(user?.id===account&&window.TransfersAccess.role==="Vendor")notice.textContent="Could not confirm the status update.";
+ }finally{
+  vendorSaving=false;
+  buttons.forEach((control,index)=>{control.disabled=previous[index];});
+  await loadVendorMoves();
+ }
+});
 $("vendorMovesNewer").onclick=()=>loadVendorMoves(Math.max(0,vendorOffset-vendorPageSize));
 $("vendorMovesOlder").onclick=()=>loadVendorMoves(vendorOffset+vendorPageSize);
 if(live){
