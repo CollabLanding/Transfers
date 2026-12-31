@@ -412,6 +412,19 @@ main.transfer-layout>.right-sidebar>.team-panel:not([data-chat-resized]):has(#ch
 #chatList .chat-move-meta{grid-column:2}
 #chatList .chat-move-meta{display:inline-flex;align-items:center;white-space:nowrap;font-size:11px}#chatList .chat-driver-reply{display:inline-grid;place-items:center;width:17px;height:17px;min-width:0;min-height:0;padding:0;margin-inline:3px;vertical-align:middle;border:0;background:transparent;box-shadow:none}.chat-reply-cancel{width:auto;min-height:22px;padding:2px 6px;font-size:11px;line-height:1.2}</style>
 <style>.login-preferences{display:grid;gap:8px;margin:4px 0}.login-preferences label{display:flex;align-items:center;gap:8px;margin:0}.login-preferences input[type=checkbox]{width:16px;min-height:16px;margin:0;padding:0}</style>
+<style>
+#form[data-vendor-hidden~="build_driver"] .driver-status-row>label:first-child,
+#form[data-vendor-hidden~="build_status"] .driver-status-row>label:last-child,
+#form[data-vendor-hidden~="build_packing"] .packing-trigger,
+#form[data-vendor-hidden~="build_docks"] :is(.route-column-head,.route-stop-row)>:last-child,
+#form[data-vendor-hidden~="build_pickup"] #addPickup,
+#form[data-vendor-hidden~="build_drop"] #addDrop,
+#form[data-vendor-hidden~="build_notes"] .job-row,
+#form[data-vendor-hidden~="build_urgent"] .urgent-toggle{display:none!important}
+#form[data-vendor-hidden~="build_packing"] .packing-schedule-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+#form[data-vendor-hidden~="build_docks"] .route-row{--route-columns:minmax(0,1fr) auto auto}
+#form[data-vendor-hidden~="build_driver"][data-vendor-hidden~="build_status"] .driver-status-row{display:none}
+</style>
 </head>
 <body class="header-scroll-shell">
 <header>
@@ -657,7 +670,7 @@ main.transfer-layout>.right-sidebar>.team-panel:not([data-chat-resized]):has(#ch
 <script src="page-settings.js?v=20261210-paste-height-preference"></script>
 <script src="transfer-docks.js?v=20261218"></script>
 <script src="transfer-trailer-picker.js?v=20261221-selected"></script>
-<script src="app.js?v=20261231-vendor-view-editor"></script>
+<script src="app.js?v=20261231-visual-vendor-editor"></script>
 <script src="recent-activity.js?v=20261208-recent-activity-pin"></script>
 <script src="duplicate-transfer.js?v=20261203-four-stops"></script>
 <script src="duplicate-day.js?v=20261203-four-stops"></script>

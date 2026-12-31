@@ -21,10 +21,23 @@
 <style>.user-access-table .user-role-heading th{background:var(--bg);text-align:left;color:var(--text)}</style>
 <style>
 #vendorViewDialog fieldset{margin:12px 0;border:1px solid var(--line);border-radius:8px}
-#vendorViewDialog label{display:flex;align-items:center;gap:8px;margin:0;padding:4px}
+#vendorViewDialog label{display:flex;flex-direction:row;justify-content:flex-start;text-align:left;align-items:center;gap:8px;margin:0;padding:4px}
 #vendorViewDialog label input{width:16px;min-height:16px;margin:0;flex:none}
-#vendorFieldChecks,#vendorLocationChecks{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:4px}
-#vendorLocationChecks{max-height:220px;overflow:auto}
+#vendorViewDialog{max-width:650px}
+#vendorViewDialog .vendor-form-preview{display:grid;gap:12px;min-width:0;padding:12px}
+.vendor-form-top,.vendor-form-pair,.vendor-form-route{display:grid;align-items:center;gap:8px}
+.vendor-form-top{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.vendor-form-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vendor-form-route{grid-template-columns:minmax(0,1fr) auto auto auto}
+.vendor-preview-input{display:block;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow-wrap:anywhere}
+summary.vendor-preview-input{display:list-item;cursor:pointer}
+[data-vendor-locations]{max-height:185px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.vendor-form-route details{align-self:start}
+.vendor-form-actions,.vendor-move-preview{display:flex;flex-wrap:wrap;gap:8px}
+.vendor-form-actions label,.vendor-move-preview label{border:1px solid var(--line);border-radius:8px}
+.vendor-form-preview label:has(input:not(:checked)) + .vendor-preview-input{opacity:.45}
+@media(max-width:480px){.vendor-form-top{grid-template-columns:repeat(2,minmax(0,1fr))}.vendor-form-top>:last-child{grid-column:1/-1}}
+
 </style>
 </head>
 <body class="header-scroll-shell">
@@ -70,10 +83,22 @@
 <dialog id="vendorViewDialog" class="permissions-dialog" aria-labelledby="vendorViewTitle">
  <div class="panelhead"><h2 id="vendorViewTitle">Vendor View</h2><button id="closeVendorView" class="iconbtn" type="button" aria-label="Close Vendor View">×</button></div>
  <p id="vendorViewAccount"></p>
- <fieldset id="vendorViewFields" disabled><legend>Details in My Moves</legend><div id="vendorFieldChecks"></div></fieldset>
- <fieldset id="vendorViewLocations" disabled><legend>Allowed locations</legend>
-  <p>Uncheck a location to block it for pickups, drops, and additional stops on new transfers.</p>
-  <div id="vendorLocationChecks"></div>
+ <fieldset id="vendorViewFields" disabled class="vendor-form-preview">
+  <legend>Build Transfer Load</legend>
+  <div class="vendor-form-top"><div><label><input type="checkbox" checked disabled> Scheduled Date</label><span class="vendor-preview-input">12/31/2026</span></div><div><label><input type="checkbox" checked disabled> Scheduled Time</label><span class="vendor-preview-input">8:00 AM</span></div><div><label><input type="checkbox" value="build_packing"> Packing Slip</label><span class="vendor-preview-input">0 pallets</span></div></div>
+  <div class="vendor-form-pair"><div><label><input type="checkbox" value="build_driver"> Driver</label><span class="vendor-preview-input">Planning</span></div><div><label><input type="checkbox" value="build_status"> Order Status</label><span class="vendor-preview-input">Planned</span></div></div>
+  <div class="vendor-form-route">
+   <span>Location</span><span>Type</span><span>Status</span><label><input type="checkbox" value="build_docks"> Dock</label>
+   <details><summary class="vendor-preview-input">Select origin</summary><div data-vendor-locations></div></details><strong>Pickup</strong><span>—</span><span class="vendor-preview-input">—</span>
+   <details><summary class="vendor-preview-input">Select destination</summary><div data-vendor-locations></div></details><strong>Drop</strong><span>—</span><span class="vendor-preview-input">—</span>
+  </div>
+  <div class="vendor-form-actions"><label><input type="checkbox" value="build_pickup"> Add Pickup</label><label><input type="checkbox" value="build_drop"> Add Drop</label></div>
+  <div><label><input type="checkbox" value="build_notes"> Notes</label><span class="vendor-preview-input">&nbsp;</span></div>
+  <div class="vendor-form-actions"><label><input type="checkbox" checked disabled> Add Transfer</label><label><input type="checkbox" value="build_urgent"> Urgent</label></div>
+ </fieldset>
+ <fieldset id="vendorViewLocations" disabled class="vendor-form-preview">
+  <legend>My Moves</legend>
+  <div id="vendorFieldChecks" class="vendor-move-preview"></div>
  </fieldset>
  <div class="permissions-footer"><p id="vendorViewMessage" role="status"></p><button id="saveVendorView" class="primary" type="button" disabled>Save Vendor View</button></div>
 </dialog>
@@ -84,7 +109,7 @@
  <div class="permissions-footer"><p id="permissionsMessage" role="status"></p><button id="savePermissions" class="primary" type="button">Save Permissions</button></div>
 </dialog>
 <script src="theme.js?v=20261009-permissions"></script>
-<script src="users.js?v=20261231-vendor-view-editor"></script>
+<script src="users.js?v=20261231-visual-vendor-editor"></script>
 <script src="user-profile.js?v=20261202-profile-settings"></script>
 <script src="visitor-share.js?v=20261022-simple" defer></script>
 </body></html>

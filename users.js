@@ -58,7 +58,13 @@
 
  const vendorView=document.getElementById("vendorViewDialog");
  const vendorFields=document.getElementById("vendorViewFields"),vendorLocations=document.getElementById("vendorViewLocations");
- const fieldChecks=document.getElementById("vendorFieldChecks"),locationChecks=document.getElementById("vendorLocationChecks");
+ const fieldChecks=document.getElementById("vendorFieldChecks"),locationLists=[...vendorFields.querySelectorAll("[data-vendor-locations]")];
+ vendorFields.addEventListener("change",event=>{
+  if(!event.target.matches("[data-vendor-location]"))return;
+  for(const input of vendorFields.querySelectorAll("[data-vendor-location]")){
+   if(input.value===event.target.value)input.checked=event.target.checked;
+  }
+ });
  const vendorMessage=document.getElementById("vendorViewMessage"),saveVendorView=document.getElementById("saveVendorView");
  const fieldLabels=[["move_number","Move number"],["scheduled_date","Scheduled date"],["scheduled_time","Scheduled time"],["pickup","Pickup locations"],["drop","Drop locations"],["docks","Dock numbers"],["stop_type","Pickup / Drop labels"],["order_status","Load status"],["eta","ETA"],["status_actions","Loading / Loaded buttons"]];
  let editingVendor=null;
@@ -71,7 +77,7 @@
   editingVendor=vendor;
   document.getElementById("vendorViewAccount").textContent=row.cells[0].textContent;
   fieldChecks.replaceChildren();
-  locationChecks.replaceChildren();
+  locationLists.forEach(list=>{list.replaceChildren();list.closest("details").open=false;});
   vendorFields.disabled=vendorLocations.disabled=saveVendorView.disabled=true;
   vendorMessage.textContent="Loading Vendor View…";
   vendorView.showModal();
@@ -80,15 +86,20 @@
   if(error){vendorMessage.textContent=error.message;return;}
   const checkbox=(value,label,checked)=>'<label><input type="checkbox" value="'+esc(value)+'"'+(checked?' checked':'')+'> '+esc(label)+'</label>';
   fieldChecks.innerHTML=fieldLabels.map(([key,label])=>checkbox(key,label,!data.hidden_fields.includes(key))).join("");
-  locationChecks.innerHTML=data.locations.map(({name,allowed})=>checkbox(name,name,allowed)).join("");
+  for(const input of vendorFields.querySelectorAll('input[value^="build_"]'))input.checked=!data.hidden_fields.includes(input.value);
+  for(const list of locationLists){
+   list.innerHTML=data.locations.map(({name,allowed})=>checkbox(name,name,allowed)).join("");
+   list.querySelectorAll("input").forEach(input=>{input.dataset.vendorLocation="";});
+  }
   vendorFields.disabled=vendorLocations.disabled=saveVendorView.disabled=false;
   vendorMessage.textContent="";
  });
  saveVendorView.onclick=async()=>{
   if(saveVendorView.disabled||!editingVendor)return;
   const vendor=editingVendor;
-  const unchecked=container=>Array.from(container.querySelectorAll("input:not(:checked)"),input=>input.value);
-  const hidden=unchecked(fieldChecks),blocked=unchecked(locationChecks);
+  const unchecked=(container,selector)=>Array.from(container.querySelectorAll(selector),input=>input.value);
+  const hidden=[...unchecked(fieldChecks,"input:not(:checked)"),...unchecked(vendorFields,'input[value^="build_"]:not(:checked)')];
+  const blocked=unchecked(locationLists[0],"input:not(:checked)");
   vendorFields.disabled=vendorLocations.disabled=saveVendorView.disabled=true;
   vendorMessage.textContent="Saving Vendor View…";
   try{
