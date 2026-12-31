@@ -30,3 +30,36 @@ window.watchLatestBoardSession=function(client,clearDeviceSession){
   setInterval(check,8000);
   void check();
 };
+
+(() => {
+  const provider=window.supabase;
+  if(!provider)return;
+  const createClient=provider.createClient.bind(provider);
+  const preferenceKey="transfers-tab-only-session";
+  const authKey="sb-"+new URL(window.TRANSFERS_CONFIG.supabaseUrl).hostname.split(".")[0]+"-auth-token";
+  const tabOnly=()=>sessionStorage.getItem(preferenceKey)==="true";
+  const currentStorage=()=>tabOnly()?sessionStorage:localStorage;
+  const storage={
+    getItem(key){return currentStorage().getItem(key);},
+    setItem(key,value){
+      const selected=currentStorage();
+      selected.setItem(key,value);
+      if(key===authKey)(selected===sessionStorage?localStorage:sessionStorage).removeItem(key);
+    },
+    removeItem(key){currentStorage().removeItem(key);}
+  };
+  window.setTransfersSessionPersistence=remember=>{
+    const previous=!tabOnly();
+    if(remember)sessionStorage.removeItem(preferenceKey);
+    else sessionStorage.setItem(preferenceKey,"true");
+    return previous;
+  };
+  window.supabase={
+    ...provider,
+    createClient(url,key,options={}){
+      if(url!==window.TRANSFERS_CONFIG.supabaseUrl||options.auth?.storage||options.auth?.persistSession===false)
+        return createClient(url,key,options);
+      return createClient(url,key,{...options,auth:{...options.auth,storage}});
+    }
+  };
+})();

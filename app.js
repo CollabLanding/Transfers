@@ -1159,7 +1159,36 @@ recoveryButton.addEventListener("click",async()=>{
     recoveryButton.disabled=false;
   }
 });
-E.loginForm.onsubmit=async e=>{e.preventDefault();E.loginMsg.textContent="Signing in…";let r=await sb.auth.signInWithPassword({email:E.loginEmail.value.trim(),password:E.loginPassword.value});E.loginMsg.textContent=r.error?r.error.message:""};
+const rememberPassword=$("rememberTransferPassword");
+rememberPassword.onchange=()=>{
+ E.loginPassword.autocomplete=rememberPassword.checked?"current-password":"off";
+};
+E.loginForm.onsubmit=async e=>{
+ e.preventDefault();
+ const submit=E.loginForm.querySelector('button[type="submit"]');
+ if(submit.disabled)return;
+ submit.disabled=true;
+ E.loginMsg.textContent="Signing in…";
+ let previous;
+ try{
+  previous=window.setTransfersSessionPersistence($("staySignedInTransfers").checked);
+  const email=E.loginEmail.value.trim(),password=E.loginPassword.value;
+  const {error}=await sb.auth.signInWithPassword({email,password});
+  if(error){
+   window.setTransfersSessionPersistence(previous);
+   E.loginMsg.textContent=error.message;
+   return;
+  }
+  E.loginMsg.textContent="";
+  if(rememberPassword.checked&&window.PasswordCredential&&navigator.credentials?.store){
+   try{void navigator.credentials.store(new window.PasswordCredential({id:email,password})).catch(()=>{});}catch{}
+  }
+  E.loginPassword.value="";
+ }catch(error){
+  if(previous!==undefined)window.setTransfersSessionPersistence(previous);
+  E.loginMsg.textContent=error.message||"Could not sign in.";
+ }finally{submit.disabled=false;}
+};
 (async()=>{E.boardDate.value=today();E.date.value=today();E.time.value="08:00";E.duration.value="60";if(!live){E.mode.hidden=false;user={id:"demo-user",email:"Local preview mode",user_metadata:{display_name:"Demo User"}};profile={display_name:"Demo User"};renderUsers([{display_name:"Demo User"}]);loadLocal();renderOptions();renderBoard();boxLinks.refresh();return}let s=await sb.auth.getSession();await session(s.data.session);sb.auth.onAuthStateChange((_e,s)=>{setTimeout(()=>{session(s).catch(error=>msg("Could not refresh session: "+error.message,"error"))},0)})})();
 })();
 
